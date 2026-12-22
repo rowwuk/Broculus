@@ -1,12 +1,13 @@
 # Broculus
 
-Broculus is an unofficial fork of [Oculus](https://github.com/Asek3/Oculus) (itself an unofficial fork of [Iris](https://github.com/IrisShaders/Iris)) that backports support for **Distant Horizons and shaders working together**.
+Broculus is an unofficial fork of [Oculus](https://github.com/Asek3/Oculus) (itself an unofficial fork of [Iris](https://github.com/IrisShaders/Iris)) that backports support for **Distant Horizons and shaders working together** to major Forge modding versions of Minecraft.
 
 ## Disclaimers
+- Broculus spoofs its `modId` to `oculus`, and `mod_version` to `1.8.0` in order to cooperate with Distant Horizons.
 - Broculus is an experimental mod - many things may break.
 - Broculus is not a true Iris backport - only essential/minimum features were brought over for DH+shaders to work without crashing.
-- Broculus spoofs its `modId` to `oculus`, and `mod_version` to `1.8.0` in order to cooperate with Distant Horizons.
 - Broculus is not compatible with OptiFine. (It's not like OptiFine supports DH+shaders anyway)
+- Broculus was made with AI tools. It is a temporary solution until a human takes on this task.
 
 ## Setup
 
@@ -26,8 +27,8 @@ Do not install alongside Oculus - Broculus replaces it.
 | 1.7.10 | Angelica | ✅ | GregTech: New Horizons |
 
 ## Issues
-Do not report issues to Oculus or Iris teams, this mod is not affiliated with them!
-... Actually do not report issues whatsoever because idk how it works; it's vibecoded.
+Do not report issues to Oculus or Iris teams, this mod is not affiliated with them!  
+... You *can* report issues here, but expect the solutions to be vibecoded too.
 
 ## Credits
 - [Asek3](https://github.com/Asek3) for [Oculus](https://github.com/Asek3/Oculus)
@@ -36,4 +37,4 @@ Do not report issues to Oculus or Iris teams, this mod is not affiliated with th
 
 ## License
 
-[LGPL-3.0 license](https://github.com/rowwuk/Broculus/blob/1.19.2/LICENSE)
+Licensed under LGPL-3.0. See [LICENSE](https://github.com/rowwuk/Broculus/blob/1.19.2/LICENSE) for details.
