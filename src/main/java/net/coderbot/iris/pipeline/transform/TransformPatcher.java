@@ -34,6 +34,7 @@ import net.coderbot.iris.pipeline.ShaderPrinter;
 import net.coderbot.iris.pipeline.newshader.ShaderAttributeInputs;
 import net.coderbot.iris.pipeline.transform.parameter.AttributeParameters;
 import net.coderbot.iris.pipeline.transform.parameter.ComputeParameters;
+import net.coderbot.iris.pipeline.transform.parameter.DHParameters;
 import net.coderbot.iris.pipeline.transform.parameter.Parameters;
 import net.coderbot.iris.pipeline.transform.parameter.SodiumParameters;
 import net.coderbot.iris.pipeline.transform.parameter.TextureStageParameters;
@@ -43,6 +44,8 @@ import net.coderbot.iris.pipeline.transform.transformer.CommonTransformer;
 import net.coderbot.iris.pipeline.transform.transformer.CompatibilityTransformer;
 import net.coderbot.iris.pipeline.transform.transformer.CompositeCoreTransformer;
 import net.coderbot.iris.pipeline.transform.transformer.CompositeTransformer;
+import net.coderbot.iris.pipeline.transform.transformer.DHGenericTransformer;
+import net.coderbot.iris.pipeline.transform.transformer.DHTerrainTransformer;
 import net.coderbot.iris.pipeline.transform.transformer.SodiumCoreTransformer;
 import net.coderbot.iris.pipeline.transform.transformer.SodiumTransformer;
 import net.coderbot.iris.pipeline.transform.transformer.TextureTransformer;
@@ -235,6 +238,12 @@ public class TransformPatcher {
 									case COMPOSITE:
 										CompositeCoreTransformer.transform(transformer, tree, root, parameters);
 										break;
+									case DH_TERRAIN:
+										DHTerrainTransformer.transform(transformer, tree, root, parameters);
+										break;
+									case DH_GENERIC:
+										DHGenericTransformer.transform(transformer, tree, root, parameters);
+										break;
 									case SODIUM:
 										SodiumParameters sodiumParameters = (SodiumParameters) parameters;
 										SodiumCoreTransformer.transform(transformer, tree, root, sodiumParameters);
@@ -259,6 +268,12 @@ public class TransformPatcher {
 								switch (parameters.patch) {
 									case COMPOSITE:
 										CompositeTransformer.transform(transformer, tree, root, parameters);
+										break;
+									case DH_TERRAIN:
+										DHTerrainTransformer.transform(transformer, tree, root, parameters);
+										break;
+									case DH_GENERIC:
+										DHGenericTransformer.transform(transformer, tree, root, parameters);
 										break;
 									case SODIUM:
 										SodiumParameters sodiumParameters = (SodiumParameters) parameters;
@@ -377,6 +392,26 @@ public class TransformPatcher {
 			Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
 		return transform(vertex, geometry, fragment,
 				new VanillaParameters(Patch.VANILLA, textureMap, alpha, isLines, hasChunkOffset, inputs, geometry != null));
+	}
+
+	// 1.19.2 has no tessellation shader support. The tessellation arguments are
+	// accepted for signature parity with newer Iris versions but must be null.
+	public static Map<PatchShaderType, String> patchDHTerrain(
+			String name, String vertex, String tessControl, String tessEval, String geometry, String fragment,
+			Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		if (tessControl != null || tessEval != null) {
+			throw new IllegalArgumentException("Tessellation shaders are not supported on Minecraft 1.19.2");
+		}
+		return transform(vertex, geometry, fragment, new DHParameters(Patch.DH_TERRAIN, textureMap));
+	}
+
+	public static Map<PatchShaderType, String> patchDHGeneric(
+			String name, String vertex, String tessControl, String tessEval, String geometry, String fragment,
+			Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		if (tessControl != null || tessEval != null) {
+			throw new IllegalArgumentException("Tessellation shaders are not supported on Minecraft 1.19.2");
+		}
+		return transform(vertex, geometry, fragment, new DHParameters(Patch.DH_GENERIC, textureMap));
 	}
 
 	public static Map<PatchShaderType, String> patchSodium(String vertex, String geometry, String fragment,

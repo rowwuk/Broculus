@@ -21,7 +21,10 @@ public abstract class Parameters implements JobParameters {
 	}
 
 	public AlphaTest getAlphaTest() {
-		return null;
+		// Match 1.8.0: parameters that do not specify an alpha test (such as the
+		// Distant Horizons programs) default to ALWAYS rather than null, so
+		// CommonTransformer never dereferences a null AlphaTest.
+		return AlphaTest.ALWAYS;
 	}
 
 	public abstract TextureStage getTextureStage();

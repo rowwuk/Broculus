@@ -16,6 +16,7 @@ loom {
 				"oculus-batched-entity-rendering.mixins.json",
 				"mixins.oculus.compat.sodium.json",
 				"mixins.oculus.compat.indigo.json",
+				"mixins.oculus.compat.dh.json",
 				"mixins.oculus.compat.indium.json"
 		]
 	}
@@ -46,6 +47,7 @@ dependencies {
 	forge "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 	
 	modCompileOnly "maven.modrinth:rubidium:0.6.2c"
+	modCompileOnly "maven.modrinth:distanthorizonsapi:3.0.0"
 	//modCompileOnly "me.jellysquid.mods:Rubidium:0.6.3"
 }
 

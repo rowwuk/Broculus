@@ -66,6 +66,8 @@ public class AdvancedShadowCullingFrustum extends Frustum {
 	private double x;
 	private double y;
 	private double z;
+	private int worldMinYDH;
+	private int worldMaxYDH;
 
 	private final Vector3f shadowLightVectorFromOrigin;
 	protected final BoxCuller boxCuller;

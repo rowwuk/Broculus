@@ -64,6 +64,9 @@ public class ProgramSet implements ProgramSetInterface {
 	private final ProgramSource compositeFinal;
 	private final ComputeSource[] finalCompute;
 
+	private final ProgramSource dhTerrain;
+	private final ProgramSource dhWater;
+	private final ProgramSource dhShadow;
 
 	private final ShaderPack pack;
 
@@ -130,6 +133,11 @@ public class ProgramSet implements ProgramSetInterface {
 		this.gbuffersBlock = readProgramSource(directory, sourceProvider, "gbuffers_block", this, shaderProperties);
 		this.gbuffersBlockTrans = readProgramSource(directory, sourceProvider, "gbuffers_block_translucent", this, shaderProperties);
 		this.gbuffersHand = readProgramSource(directory, sourceProvider, "gbuffers_hand", this, shaderProperties);
+
+		// Distant Horizons integration programs (3.x shader pack convention)
+		this.dhTerrain = readProgramSource(directory, sourceProvider, "dh_terrain", this, shaderProperties);
+		this.dhWater = readProgramSource(directory, sourceProvider, "dh_water", this, shaderProperties);
+		this.dhShadow = readProgramSource(directory, sourceProvider, "dh_shadow", this, shaderProperties);
 
 		this.deferred = readProgramArray(directory, sourceProvider, "deferred", shaderProperties);
 		this.deferredCompute = new ComputeSource[deferred.length][];
@@ -231,7 +239,7 @@ public class ProgramSet implements ProgramSetInterface {
 				gbuffersBasic, gbuffersBeaconBeam, gbuffersTextured, gbuffersTexturedLit, gbuffersTerrain, gbuffersTerrainSolid, gbuffersTerrainCutout,
 				gbuffersDamagedBlock, gbuffersSkyBasic, gbuffersSkyTextured, gbuffersClouds, gbuffersWeather,
 				gbuffersEntities, gbuffersEntitiesTrans, gbuffersEntitiesGlowing, gbuffersGlint, gbuffersEntityEyes, gbuffersBlock, gbuffersBlockTrans,
-				gbuffersHand
+				gbuffersHand, dhTerrain, dhWater, dhShadow
 		));
 
 		for (ComputeSource computeSource : setup) {
@@ -439,6 +447,10 @@ public class ProgramSet implements ProgramSetInterface {
 			case Weather: return getGbuffersWeather();
 			case Water: return getGbuffersWater();
 			case HandWater: return getGbuffersHandWater();
+			case DhTerrain: return getDHTerrain();
+			case DhGeneric: return getDHGeneric();
+			case DhWater: return getDHWater();
+			case DhShadow: return getDHShadow();
 			case Final: return getCompositeFinal();
 			default: return Optional.empty();
 		}
@@ -462,6 +474,22 @@ public class ProgramSet implements ProgramSetInterface {
 
 	public Optional<ProgramSource> getCompositeFinal() {
 		return compositeFinal.requireValid();
+	}
+
+	public Optional<ProgramSource> getDHTerrain() {
+		return dhTerrain.requireValid();
+	}
+
+	public Optional<ProgramSource> getDHGeneric() {
+		return dhTerrain.requireValid();
+	}
+
+	public Optional<ProgramSource> getDHWater() {
+		return dhWater.requireValid();
+	}
+
+	public Optional<ProgramSource> getDHShadow() {
+		return dhShadow.requireValid();
 	}
 
 	public ComputeSource[] getShadowCompute() {

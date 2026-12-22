@@ -11,6 +11,7 @@ import net.coderbot.batchedentityrendering.impl.FullyBufferedMultiBufferSource;
 import net.coderbot.batchedentityrendering.impl.MemoryTrackingRenderBuffers;
 import net.coderbot.batchedentityrendering.impl.RenderBuffersExt;
 import net.coderbot.iris.Iris;
+import net.coderbot.iris.compat.dh.DHCompat;
 import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.program.ComputeProgram;
 import net.coderbot.iris.gl.texture.DepthCopyStrategy;
@@ -68,6 +69,9 @@ public class ShadowRenderer {
 	public static List<BlockEntity> visibleBlockEntities;
 
 	private final float halfPlaneLength;
+	private final float nearPlane;
+	private final float farPlane;
+	private final boolean shouldRenderDH;
 	private final float voxelDistance;
 	private final float renderDistanceMultiplier;
 	private final float entityShadowDistanceMultiplier;
@@ -75,6 +79,8 @@ public class ShadowRenderer {
 	private final float intervalSize;
 	private final Float fov;
 	public static Matrix4f MODELVIEW;
+	public static Matrix4f PROJECTION;
+	public static Frustum FRUSTUM;
 
 	private final ShadowRenderTargets targets;
 	private final ShadowCullState packCullingState;
@@ -109,6 +115,9 @@ public class ShadowRenderer {
 		final PackShadowDirectives shadowDirectives = directives.getShadowDirectives();
 
 		this.halfPlaneLength = shadowDirectives.getDistance();
+		this.nearPlane = shadowDirectives.getNearPlane();
+		this.farPlane = shadowDirectives.getFarPlane();
+		this.shouldRenderDH = shadowDirectives.isDhShadowEnabled().orElse(false);
 		this.voxelDistance = shadowDirectives.getVoxelDistance();
 		this.renderDistanceMultiplier = shadowDirectives.getDistanceRenderMul();
 		this.entityShadowDistanceMultiplier = shadowDirectives.getEntityShadowDistanceMul();
@@ -338,12 +347,17 @@ public class ShadowRenderer {
 
 			shadowLightVectorFromOrigin.normalize();
 
+			net.coderbot.iris.vendored.joml.Matrix4f projection =
+				(shouldRenderDH && DHCompat.hasRenderingEnabled())
+					? DHCompat.getProjection()
+					: ((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferProjection()).convertToJOML();
+
 			if (isReversed) {
 				return holder.setInfo(new ReversedAdvancedShadowCullingFrustum(((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferModelView()).convertToJOML(),
-					((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferProjection()).convertToJOML(), shadowLightVectorFromOrigin, boxCuller), distanceInfo, cullingInfo);
+					projection, shadowLightVectorFromOrigin, boxCuller), distanceInfo, cullingInfo);
 			} else {
 				return holder.setInfo(new AdvancedShadowCullingFrustum(((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferModelView()).convertToJOML(),
-					((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferProjection()).convertToJOML(), shadowLightVectorFromOrigin, boxCuller), distanceInfo, cullingInfo);
+					projection, shadowLightVectorFromOrigin, boxCuller), distanceInfo, cullingInfo);
 			}
 		}
 
@@ -385,6 +399,7 @@ public class ShadowRenderer {
 		levelRenderer.getLevel().getProfiler().push("initialize frustum");
 
 		terrainFrustumHolder = createShadowFrustum(renderDistanceMultiplier, terrainFrustumHolder);
+		FRUSTUM = terrainFrustumHolder.getFrustum();
 
 		// Determine the player camera position
 		Vector3d cameraPos = CameraUniforms.getUnshiftedCameraPosition();
@@ -433,11 +448,14 @@ public class ShadowRenderer {
 			// If FOV is not null, the pack wants a perspective based projection matrix. (This is to support legacy packs)
 			projMatrix = ShadowMatrices.createPerspectiveMatrix(this.fov);
 		} else {
-			projMatrix = ShadowMatrices.createOrthoMatrix(halfPlaneLength);
+			projMatrix = ShadowMatrices.createOrthoMatrix(halfPlaneLength,
+				nearPlane < 0 ? -DHCompat.getRenderDistance() : nearPlane,
+				farPlane < 0 ? DHCompat.getRenderDistance() : farPlane);
 		}
 
 		Matrix4f shadowProjection = new Matrix4f();
 		((Matrix4fAccess) (Object) shadowProjection).copyFromArray(projMatrix);
+		PROJECTION = shadowProjection;
 
 		IrisRenderSystem.setShadowProjection(shadowProjection);
 

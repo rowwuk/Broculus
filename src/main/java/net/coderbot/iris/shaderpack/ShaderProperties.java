@@ -53,6 +53,7 @@ import java.util.function.Consumer;
 public class ShaderProperties {
 	private int customTexAmount;
 	private CloudSetting cloudSetting = CloudSetting.DEFAULT;
+	private CloudSetting dhCloudSetting = CloudSetting.DEFAULT;
 	private OptionalBoolean oldHandLight = OptionalBoolean.DEFAULT;
 	private OptionalBoolean dynamicHandLight = OptionalBoolean.DEFAULT;
 	private OptionalBoolean supportsColorCorrection = OptionalBoolean.DEFAULT;
@@ -79,6 +80,7 @@ public class ShaderProperties {
 	private OptionalBoolean frustumCulling = OptionalBoolean.DEFAULT;
 	private ShadowCullState shadowCulling = ShadowCullState.DEFAULT;
 	private OptionalBoolean shadowEnabled = OptionalBoolean.DEFAULT;
+	private OptionalBoolean dhShadowEnabled = OptionalBoolean.DEFAULT;
 	private Optional<ParticleRenderingSettings> particleRenderingSettings = Optional.empty();
 	private OptionalBoolean prepareBeforeShadow = OptionalBoolean.DEFAULT;
 	private List<String> sliderOptions = new ArrayList<>();
@@ -142,6 +144,20 @@ public class ShaderProperties {
 				} else {
 					Iris.logger.error("Unrecognized clouds setting: " + value);
 				}
+
+				if (dhCloudSetting == CloudSetting.DEFAULT) {
+					dhCloudSetting = cloudSetting;
+				}
+			}
+
+			if ("dhClouds".equals(key)) {
+				if ("off".equals(value)) {
+					dhCloudSetting = CloudSetting.OFF;
+				} else if ("on".equals(value) || "fancy".equals(value)) {
+					dhCloudSetting = CloudSetting.FANCY;
+				} else {
+					Iris.logger.error("Unrecognized DH clouds setting (need off, on): " + value);
+				}
 			}
 
 			if ("shadow.culling".equals(key)) {
@@ -180,6 +196,7 @@ public class ShaderProperties {
 			handleBooleanDirective(key, value, "separateEntityDraws", bool -> separateEntityDraws = bool);
 			handleBooleanDirective(key, value, "frustum.culling", bool -> frustumCulling = bool);
 			handleBooleanDirective(key, value, "shadow.enabled", bool -> shadowEnabled = bool);
+			handleBooleanDirective(key, value, "dhShadow.enabled", bool -> dhShadowEnabled = bool);
 			handleBooleanDirective(key, value, "particles.before.deferred", bool -> {
 				if (bool.orElse(false) && particleRenderingSettings.isEmpty()) {
 					particleRenderingSettings = Optional.of(ParticleRenderingSettings.BEFORE);
@@ -667,6 +684,14 @@ public class ShaderProperties {
 
 	public CloudSetting getCloudSetting() {
 		return cloudSetting;
+	}
+
+	public CloudSetting getDHCloudSetting() {
+		return dhCloudSetting;
+	}
+
+	public OptionalBoolean getDhShadowEnabled() {
+		return dhShadowEnabled;
 	}
 
 	public OptionalBoolean getOldHandLight() {

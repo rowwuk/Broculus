@@ -284,6 +284,17 @@ public class RenderTargets {
 		return framebuffer;
 	}
 
+	// Distant Horizons framebuffers share the main render targets but receive
+	// their depth attachment later, when DH provides its depth texture.
+	public GlFramebuffer createDHFramebuffer(ImmutableSet<Integer> stageWritesToAlt, int[] drawBuffers) {
+		if (drawBuffers.length == 0) {
+			return createEmptyFramebuffer();
+		}
+
+		ImmutableSet<Integer> stageWritesToMain = invert(stageWritesToAlt, drawBuffers);
+		return createColorFramebuffer(stageWritesToMain, drawBuffers);
+	}
+
 	public GlFramebuffer createGbufferFramebuffer(ImmutableSet<Integer> stageWritesToAlt, int[] drawBuffers) {
 		if (drawBuffers.length == 0) {
 			return createEmptyFramebuffer();
