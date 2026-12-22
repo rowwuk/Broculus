@@ -6,7 +6,7 @@ modId="oculus"
 version="${version}"
 displayName="Broculus"
 logoFile="oculus-logo.png"
-authors="rowwuk"
+authors="rowwuk, Asek3, coderbot, IMS, Justsnoopy30"
 description='''
 Unofficial backport of DH+shader support to older versions of Oculus
 '''
