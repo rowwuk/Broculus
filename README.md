@@ -18,13 +18,16 @@ Do not install alongside Oculus - Broculus replaces it.
 
 | Version | Requirements | Functionality | Tested on |
 | --- | --- | --- | --- |
-| 1.20.1 | Oculus (already is 1.8.0, no need for Broculus) + Embeddium | ✅ | Monifactory |
-| 1.19.2 | Broculus + Embeddium | ✅ | Vanilla, Stacia 2 Expert |
-| 1.18.2 | Broculus + Embeddium | ❌ WIP | - |
+| 1.20.1 | Oculus (already is 1.8.0, no need for Broculus) + Embeddium[^1] | ✅ | Monifactory |
+| 1.19.2 | Broculus + Embeddium[^1] | ✅ | Vanilla, Stacia 2 Expert, E9E[^2] |
+| 1.18.2 | Broculus + Embeddium[^1] | ❌ WIP | Vanilla, Ragnamod VII[^2] |
 | 1.16.5 | [Oculus DH3 Compat](https://modrinth.com/mod/oculus-dh3-compat) | ⚠️ (only DH 3.2.3) | Vanilla |
 | 1.12.2 (CleanRoom) | Actinium + CR dependencies | ✅ | E2E (disable Nothirium, Naughtirium, Alfheim, RenderLib) |
 | 1.12.2 (non-CR) | ? | ❌ | - (Probably best solution is to convert your modpack to CleanRoom) |
 | 1.7.10 | Angelica | ✅ | GregTech: New Horizons |
+
+[^1]: Embeddium supersedes Rubidium, but the latter may still install as a dependency with some mod(pack)s, if possible - disable it.  
+[^2]: Custom dimensions (such as Twilight Forest) do not work well with Distant Horizons - in ***Advanced options → World Generator*** set ***Chunk Generator Mode*** to ***Pre-Existing Chunks only***
 
 ## Issues
 Do not report issues to Oculus or Iris teams, this mod is not affiliated with them!  
@@ -34,6 +37,7 @@ Do not report issues to Oculus or Iris teams, this mod is not affiliated with th
 - [Asek3](https://github.com/Asek3) for [Oculus](https://github.com/Asek3/Oculus)
 - [Iris Team](https://github.com/IrisShaders) ([coderbot](https://github.com/coderbot16), [IMS](https://github.com/IMS212), [Justsnoopy30](https://github.com/Justsnoopy30)) for [Iris](https://github.com/IrisShaders/Iris)
 - [qc58](https://github.com/fangyu-mc) for 1.16.5 branch base
+- [Noto Emoji](https://github.com/googlefonts/noto-emoji) for broccoli emoji
 
 ## License
 
