@@ -7,6 +7,9 @@ import net.minecraft.world.phys.AABB;
 
 public class BoxCullingFrustum extends Frustum {
 	private final BoxCuller boxCuller;
+	private double x, y, z;
+	private int worldMinYDH;
+	private int worldMaxYDH;
 
 	public BoxCullingFrustum(BoxCuller boxCuller) {
 		super(new Matrix4f(), new Matrix4f());
@@ -15,6 +18,9 @@ public class BoxCullingFrustum extends Frustum {
 	}
 
 	public void prepare(double cameraX, double cameraY, double cameraZ) {
+		this.x = cameraX;
+		this.y = cameraY;
+		this.z = cameraZ;
 		boxCuller.setPosition(cameraX, cameraY, cameraZ);
 	}
 

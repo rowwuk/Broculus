@@ -30,7 +30,9 @@ public final class WorldTimeUniforms {
 	static int getWorldDayTime() {
 		long timeOfDay = getWorld().getDayTime();
 
-		if (Iris.getCurrentDimension() == DimensionId.END || Iris.getCurrentDimension() == DimensionId.NETHER) {
+		DimensionId currentDimension = Iris.getCurrentDimension();
+
+		if (DimensionId.END.equals(currentDimension) || DimensionId.NETHER.equals(currentDimension)) {
 			// If the dimension is the nether or the end, don't override the fixed time.
 			// This was an oversight in versions before and including 1.2.5 causing inconsistencies, such as Complementary's ender beams not moving.
 			return (int) (timeOfDay % 24000L);
