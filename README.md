@@ -13,14 +13,14 @@ Broculus is an unofficial fork of [Oculus](https://github.com/Asek3/Oculus) (its
 
 Do not install alongside Oculus - Broculus replaces it.
 
-- Tested DH version: 3.4.1 (latest as of writing)
+- Tested Distant Horizons version: 3.4.1 (latest as of writing)
 - Tested shaderpack: [Complementary Shaders - Unbound](https://www.curseforge.com/minecraft/shaders/complementary-unbound)
 
 | Version | Requirements | Functionality | Tested on |
 | --- | --- | --- | --- |
 | 1.20.1 | Oculus (already is 1.8.0, no need for Broculus) + Embeddium[^1] | ✅ | Monifactory |
 | 1.19.2 | Broculus + Embeddium[^1] | ✅ | Vanilla, Stacia 2 Expert, E9E[^2] |
-| 1.18.2 | Broculus + Embeddium[^1] | ❌ WIP | Vanilla, Ragnamod VII[^2] |
+| 1.18.2 | Broculus + Embeddium[^1] | ✅ | Vanilla, Ragnamod VII[^2] |
 | 1.16.5 | [Oculus DH3 Compat](https://modrinth.com/mod/oculus-dh3-compat) | ⚠️ (only DH 3.2.3) | Vanilla |
 | 1.12.2 (CleanRoom) | Actinium + CR dependencies | ✅ | E2E (disable Nothirium, Naughtirium, Alfheim, RenderLib) |
 | 1.12.2 (non-CR) | ? | ❌ | - (Probably best solution is to convert your modpack to CleanRoom) |
