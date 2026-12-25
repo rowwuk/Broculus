@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.coderbot.iris.compat.dh.mixin",
+  "plugin": "net.coderbot.iris.compat.dh.mixin.IrisDHCompatMixinPlugin",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "MixinDHApplyShader",
+    "MixinDHFramebufferClear",
+    "MixinDHOculusAccessor",
+    "MixinDHRenderPassState",
+    "MixinDHShadowPassGuard"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "oculus-mixins-refmap.json"
+}

@@ -1,14 +1,19 @@
 package net.coderbot.iris.samplers;
 
+import java.util.Set;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 
+import net.coderbot.iris.compat.dh.DHCompatBridge;
 import net.coderbot.iris.gbuffer_overrides.matching.InputAvailability;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import net.coderbot.iris.gl.image.GlImage;
 import net.coderbot.iris.gl.sampler.SamplerHolder;
 import net.coderbot.iris.gl.state.StateUpdateNotifiers;
+import net.coderbot.iris.gl.texture.TextureAccess;
 import net.coderbot.iris.pipeline.WorldRenderingPipeline;
 import net.coderbot.iris.rendertarget.RenderTarget;
 import net.coderbot.iris.rendertarget.RenderTargets;
@@ -68,6 +73,28 @@ public class IrisSamplers {
 				samplers.addDynamicSampler(sampler, name);
 			}
 		}
+
+		// Add the DH textures here, to make sure they're always visible.
+		samplers.addDynamicSampler(DHCompatBridge::getDepthTexture, "dhDepthTex", "dhDepthTex0");
+		samplers.addDynamicSampler(DHCompatBridge::getDepthTextureNoTranslucents, "dhDepthTex1");
+	}
+
+	public static void addCustomTextures(SamplerHolder samplers, Object2ObjectMap<String, TextureAccess> irisCustomTextures) {
+		if (irisCustomTextures == null) {
+			return;
+		}
+
+		irisCustomTextures.forEach((name, texture) -> {
+			samplers.addDynamicSampler(texture.getType(), texture.getTextureId(), (net.coderbot.iris.gl.state.ValueUpdateNotifier) null, name);
+		});
+	}
+
+	public static void addCustomImages(SamplerHolder images, Set<GlImage> customImages) {
+		customImages.forEach(image -> {
+			if (image.getSamplerName() != null) {
+				images.addDynamicSampler(image.getTarget(), image::getId, (net.coderbot.iris.gl.state.ValueUpdateNotifier) null, image.getSamplerName());
+			}
+		});
 	}
 
 	public static void addNoiseSampler(SamplerHolder samplers, IntSupplier sampler) {

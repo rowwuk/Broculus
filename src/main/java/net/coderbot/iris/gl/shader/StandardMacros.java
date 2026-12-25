@@ -26,6 +26,8 @@ import net.coderbot.iris.texture.format.TextureFormat;
 import net.coderbot.iris.texture.format.TextureFormatLoader;
 import net.minecraft.SharedConstants;
 import net.minecraft.Util;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.loading.FMLLoader;
 
 public class StandardMacros {
 	private static final Pattern SEMVER_PATTERN = Pattern.compile("(?<major>\\d+)\\.(?<minor>\\d+)\\.*(?<bugfix>\\d*)(.*)");
@@ -71,7 +73,50 @@ public class StandardMacros {
 			define(standardDefines, irisDefine);
 		}
 
+		if (isModLoaded("distanthorizons")) {
+			define(standardDefines, "DISTANT_HORIZONS");
+			define(standardDefines, "DH_BLOCK_UNKNOWN", "0");
+			define(standardDefines, "DH_BLOCK_LEAVES", "1");
+			define(standardDefines, "DH_BLOCK_STONE", "2");
+			define(standardDefines, "DH_BLOCK_WOOD", "3");
+			define(standardDefines, "DH_BLOCK_METAL", "4");
+			define(standardDefines, "DH_BLOCK_DIRT", "5");
+			define(standardDefines, "DH_BLOCK_LAVA", "6");
+			define(standardDefines, "DH_BLOCK_DEEPSLATE", "7");
+			define(standardDefines, "DH_BLOCK_SNOW", "8");
+			define(standardDefines, "DH_BLOCK_SAND", "9");
+			define(standardDefines, "DH_BLOCK_TERRACOTTA", "10");
+			define(standardDefines, "DH_BLOCK_NETHER_STONE", "11");
+			define(standardDefines, "DH_BLOCK_WATER", "12");
+			define(standardDefines, "DH_BLOCK_GRASS", "13");
+			define(standardDefines, "DH_BLOCK_AIR", "14");
+			define(standardDefines, "DH_BLOCK_ILLUMINATED", "15");
+		}
+
+		Map<String, String> existingDefines = new HashMap<>();
+		for (StringPair define : standardDefines) {
+			existingDefines.putIfAbsent(define.getKey(), define.getValue());
+		}
+
+		if (existingDefines.putIfAbsent("IS_IRIS", "") == null) {
+			define(standardDefines, "IS_IRIS");
+		}
+
+		if (isModLoaded("distanthorizons") && existingDefines.putIfAbsent("DISTANT_HORIZONS", "") == null) {
+			define(standardDefines, "DISTANT_HORIZONS");
+		}
+
 		return ImmutableList.copyOf(standardDefines);
+	}
+
+	private static boolean isModLoaded(String modId) {
+		ModList modList = ModList.get();
+
+		if (modList != null) {
+			return modList.isLoaded(modId);
+		}
+
+		return FMLLoader.getLoadingModList() != null && FMLLoader.getLoadingModList().getModFileById(modId) != null;
 	}
 
 	/**

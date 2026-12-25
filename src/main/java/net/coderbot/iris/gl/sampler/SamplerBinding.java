@@ -4,13 +4,20 @@ import java.util.function.IntSupplier;
 
 import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.state.ValueUpdateNotifier;
+import net.coderbot.iris.gl.texture.TextureType;
 
 public class SamplerBinding {
 	private final int textureUnit;
 	private final IntSupplier texture;
 	private final ValueUpdateNotifier notifier;
+	private final TextureType textureType;
 
 	public SamplerBinding(int textureUnit, IntSupplier texture, ValueUpdateNotifier notifier) {
+		this(TextureType.TEXTURE_2D, textureUnit, texture, notifier);
+	}
+
+	public SamplerBinding(TextureType textureType, int textureUnit, IntSupplier texture, ValueUpdateNotifier notifier) {
+		this.textureType = textureType;
 		this.textureUnit = textureUnit;
 		this.texture = texture;
 		this.notifier = notifier;
@@ -25,6 +32,6 @@ public class SamplerBinding {
 	}
 
 	private void updateSampler() {
-		IrisRenderSystem.bindTextureToUnit(textureUnit, texture.getAsInt());
+		IrisRenderSystem.bindTextureToUnit(textureType.getGlType(), textureUnit, texture.getAsInt());
 	}
 }

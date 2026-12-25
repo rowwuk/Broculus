@@ -30,6 +30,7 @@ import net.coderbot.iris.Iris;
 import net.coderbot.iris.features.FeatureFlags;
 import net.coderbot.iris.gui.FeatureMissingErrorScreen;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
+import net.coderbot.iris.gl.texture.TextureDefinition;
 import net.coderbot.iris.shaderpack.include.AbsolutePackPath;
 import net.coderbot.iris.shaderpack.include.IncludeGraph;
 import net.coderbot.iris.shaderpack.include.IncludeProcessor;
@@ -43,6 +44,7 @@ import net.coderbot.iris.shaderpack.preprocessor.JcppProcessor;
 import net.coderbot.iris.shaderpack.texture.CustomTextureData;
 import net.coderbot.iris.shaderpack.texture.TextureFilteringData;
 import net.coderbot.iris.shaderpack.texture.TextureStage;
+import net.coderbot.iris.uniforms.custom.CustomUniforms;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.TranslatableComponent;
@@ -56,15 +58,19 @@ public class ShaderPack {
 	private final IdMap idMap;
 	private final LanguageMap languageMap;
 	private final EnumMap<TextureStage, Object2ObjectMap<String, CustomTextureData>> customTextureDataMap = new EnumMap<>(TextureStage.class);
+	private final Object2ObjectMap<String, CustomTextureData> irisCustomTextureDataMap = new Object2ObjectOpenHashMap<>();
 	private final CustomTextureData customNoiseTexture;
 	private final ShaderPackOptions shaderPackOptions;
 	private final OptionMenuContainer menuContainer;
 
 	private final ProfileSet.ProfileResult profile;
 	private final String profileInfo;
+	private final List<ImageInformation> irisCustomImages;
+	private final Set<FeatureFlags> activeFeatures;
 
 	private final Function<AbsolutePackPath, String> sourceProvider;
 	private final ShaderProperties shaderProperties;
+	public final CustomUniforms.Builder customUniforms;
 	private List<String> dimensionIds;
 	private Map<NamespacedId, String> dimensionMap;
 
@@ -148,6 +154,20 @@ public class ShaderPack {
 		this.shaderProperties = loadProperties(root, "shaders.properties")
 				.map(source -> new ShaderProperties(source, shaderPackOptions, finalEnvironmentDefines))
 				.orElseGet(ShaderProperties::empty);
+		this.customUniforms = shaderProperties.customUniforms;
+		this.irisCustomImages = shaderProperties.getIrisCustomImages();
+
+		this.activeFeatures = new HashSet<>();
+		for (String flag : shaderProperties.getRequiredFeatureFlags()) {
+			activeFeatures.add(FeatureFlags.getValue(flag));
+		}
+		for (String flag : shaderProperties.getOptionalFeatureFlags()) {
+			activeFeatures.add(FeatureFlags.getValue(flag));
+		}
+
+		if (!activeFeatures.contains(FeatureFlags.CUSTOM_IMAGES) && !shaderProperties.getIrisCustomImages().isEmpty()) {
+			throw new IllegalStateException("Custom images are being used, but the feature flag for custom images hasn't been set! Please set either a requirement or check for custom images' feature flag using \"iris.features.required/optional = CUSTOM_IMAGES\".");
+		}
 
 		List<FeatureFlags> invalidFlagList = shaderProperties.getRequiredFeatureFlags().stream().filter(FeatureFlags::isInvalid).map(FeatureFlags::getValue).collect(Collectors.toList());
 		List<String> invalidFeatureFlags = invalidFlagList.stream().map(FeatureFlags::getHumanReadableName).collect(Collectors.toList());
@@ -254,7 +274,7 @@ public class ShaderPack {
 
 		customNoiseTexture = shaderProperties.getNoiseTexturePath().map(path -> {
 			try {
-				return readTexture(root, path);
+				return readTexture(root, new TextureDefinition.PNGDefinition(path));
 			} catch (IOException e) {
 				Iris.logger.error("Unable to read the custom noise texture at " + path, e);
 
@@ -266,13 +286,21 @@ public class ShaderPack {
 			Object2ObjectMap<String, CustomTextureData> innerCustomTextureDataMap = new Object2ObjectOpenHashMap<>();
 			customTexturePropertiesMap.forEach((samplerName, path) -> {
 				try {
-					innerCustomTextureDataMap.put(samplerName, readTexture(root, path));
+					innerCustomTextureDataMap.put(samplerName, readTexture(root, new TextureDefinition.PNGDefinition(path)));
 				} catch (IOException e) {
 					Iris.logger.error("Unable to read the custom texture at " + path, e);
 				}
 			});
 
 			customTextureDataMap.put(textureStage, innerCustomTextureDataMap);
+		});
+
+		shaderProperties.getIrisCustomTextures().forEach((name, definition) -> {
+			try {
+				irisCustomTextureDataMap.put(name, readTexture(root, definition));
+			} catch (IOException e) {
+				Iris.logger.error("Unable to read the custom texture at " + definition.getName(), e);
+			}
 		});
 	}
 
@@ -377,9 +405,9 @@ public class ShaderPack {
 		return Optional.of(fileContents);
 	}
 
-	// TODO: Implement raw texture data types
-	public CustomTextureData readTexture(Path root, String path) throws IOException {
+	public CustomTextureData readTexture(Path root, TextureDefinition definition) throws IOException {
 		CustomTextureData customTextureData;
+		String path = definition.getName();
 		if (path.contains(":")) {
 			String[] parts = path.split(":");
 
@@ -400,8 +428,8 @@ public class ShaderPack {
 				path = path.substring(1);
 			}
 
-			boolean blur = false;
-			boolean clamp = false;
+			boolean blur = definition instanceof TextureDefinition.RawDefinition;
+			boolean clamp = definition instanceof TextureDefinition.RawDefinition;
 
 			String mcMetaPath = path + ".mcmeta";
 			Path mcMetaResolvedPath = root.resolve(mcMetaPath);
@@ -424,7 +452,29 @@ public class ShaderPack {
 
 			byte[] content = Files.readAllBytes(root.resolve(path));
 
-			customTextureData = new CustomTextureData.PngData(new TextureFilteringData(blur, clamp), content);
+			if (definition instanceof TextureDefinition.PNGDefinition) {
+				customTextureData = new CustomTextureData.PngData(new TextureFilteringData(blur, clamp), content);
+			} else if (definition instanceof TextureDefinition.RawDefinition) {
+				TextureDefinition.RawDefinition rawDefinition = (TextureDefinition.RawDefinition) definition;
+				switch (rawDefinition.getTarget()) {
+					case TEXTURE_1D:
+						customTextureData = new CustomTextureData.RawData1D(content, new TextureFilteringData(blur, clamp), rawDefinition.getInternalFormat(), rawDefinition.getFormat(), rawDefinition.getPixelType(), rawDefinition.getSizeX());
+						break;
+					case TEXTURE_2D:
+						customTextureData = new CustomTextureData.RawData2D(content, new TextureFilteringData(blur, clamp), rawDefinition.getInternalFormat(), rawDefinition.getFormat(), rawDefinition.getPixelType(), rawDefinition.getSizeX(), rawDefinition.getSizeY());
+						break;
+					case TEXTURE_3D:
+						customTextureData = new CustomTextureData.RawData3D(content, new TextureFilteringData(blur, clamp), rawDefinition.getInternalFormat(), rawDefinition.getFormat(), rawDefinition.getPixelType(), rawDefinition.getSizeX(), rawDefinition.getSizeY(), rawDefinition.getSizeZ());
+						break;
+					case TEXTURE_RECTANGLE:
+						customTextureData = new CustomTextureData.RawDataRect(content, new TextureFilteringData(blur, clamp), rawDefinition.getInternalFormat(), rawDefinition.getFormat(), rawDefinition.getPixelType(), rawDefinition.getSizeX(), rawDefinition.getSizeY());
+						break;
+					default:
+						throw new IllegalStateException("Unknown texture type: " + rawDefinition.getTarget());
+				}
+			} else {
+				customTextureData = null;
+			}
 		}
 		return customTextureData;
 	}
@@ -489,6 +539,18 @@ public class ShaderPack {
 
 	public EnumMap<TextureStage, Object2ObjectMap<String, CustomTextureData>> getCustomTextureDataMap() {
 		return customTextureDataMap;
+	}
+
+	public Object2ObjectMap<String, CustomTextureData> getIrisCustomTextureDataMap() {
+		return irisCustomTextureDataMap;
+	}
+
+	public List<ImageInformation> getIrisCustomImages() {
+		return irisCustomImages;
+	}
+
+	public boolean hasFeature(FeatureFlags feature) {
+		return activeFeatures.contains(feature);
 	}
 
 	public Optional<CustomTextureData> getCustomNoiseTexture() {

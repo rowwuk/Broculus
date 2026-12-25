@@ -67,7 +67,37 @@ public class CompatibilityTransformer {
 		return null;
 	}
 
+	/**
+	 * Some shader packs (for example Bliss) reference entityId/blockEntityId in a
+	 * program that does not declare them, relying on another program's include to
+	 * declare the uniform. Iris supplies these uniforms globally, so inject a
+	 * declaration when the identifier is used but never declared. Shaders that
+	 * already declare the uniform (such as Complementary) are left untouched.
+	 */
+	private static void patchUndeclaredEntityIds(ASTParser t, TranslationUnit tree, Root root) {
+		for (String name : new String[] { "entityId", "blockEntityId" }) {
+			if (!root.identifierIndex.has(name)) {
+				continue;
+			}
+
+			boolean declared = false;
+			for (Identifier id : root.identifierIndex.get(name)) {
+				if (id.getAncestor(DeclarationMember.class) != null
+						|| id.getAncestor(FunctionParameter.class) != null) {
+					declared = true;
+					break;
+				}
+			}
+
+			if (!declared) {
+				tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_FUNCTIONS, "uniform int " + name + ";");
+			}
+		}
+	}
+
 	public static void transformEach(ASTParser t, TranslationUnit tree, Root root, Parameters parameters) {
+		patchUndeclaredEntityIds(t, tree, root);
+
 		if (parameters.type == PatchShaderType.VERTEX) {
 			if (root.replaceExpressionMatches(t, sildursWaterFract, "fract(worldpos.y + 0.01)")) {
 				Iris.logger.warn("Patched fract(worldpos.y + 0.001) to fract(worldpos.y + 0.01) to fix " +

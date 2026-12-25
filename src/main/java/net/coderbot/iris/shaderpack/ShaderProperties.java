@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -22,6 +23,7 @@ import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.coderbot.iris.Iris;
+import net.coderbot.iris.gl.framebuffer.ViewportData;
 import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.blending.AlphaTest;
 import net.coderbot.iris.gl.blending.AlphaTestFunction;
@@ -30,10 +32,17 @@ import net.coderbot.iris.gl.blending.BlendMode;
 import net.coderbot.iris.gl.blending.BlendModeFunction;
 import net.coderbot.iris.gl.blending.BlendModeOverride;
 import net.coderbot.iris.gl.blending.BufferBlendInformation;
+import net.coderbot.iris.gl.texture.InternalTextureFormat;
+import net.coderbot.iris.gl.texture.PixelFormat;
+import net.coderbot.iris.gl.texture.PixelType;
+import net.coderbot.iris.gl.texture.TextureDefinition;
 import net.coderbot.iris.gl.texture.TextureScaleOverride;
+import net.coderbot.iris.gl.texture.TextureType;
+import net.coderbot.iris.helpers.Tri;
 import net.coderbot.iris.shaderpack.option.ShaderPackOptions;
 import net.coderbot.iris.shaderpack.preprocessor.PropertiesPreprocessor;
 import net.coderbot.iris.shaderpack.texture.TextureStage;
+import net.coderbot.iris.uniforms.custom.CustomUniforms;
 
 /**
  * The parsed representation of the shaders.properties file. This class is not meant to be stored permanently, rather
@@ -42,6 +51,7 @@ import net.coderbot.iris.shaderpack.texture.TextureStage;
  */
 public class ShaderProperties {
 	private CloudSetting cloudSetting = CloudSetting.DEFAULT;
+	private CloudSetting dhCloudSetting = CloudSetting.DEFAULT;
 	private OptionalBoolean oldHandLight = OptionalBoolean.DEFAULT;
 	private OptionalBoolean dynamicHandLight = OptionalBoolean.DEFAULT;
 	private OptionalBoolean supportsColorCorrection = OptionalBoolean.DEFAULT;
@@ -75,15 +85,19 @@ public class ShaderProperties {
 	private Integer mainScreenColumnCount = null;
 	private final Map<String, Integer> subScreenColumnCount = new HashMap<>();
 	// TODO: private Map<String, String> optifineVersionRequirements;
-	// TODO: Parse custom uniforms / variables
 	private final Object2ObjectMap<String, AlphaTestOverride> alphaTestOverrides = new Object2ObjectOpenHashMap<>();
-	private final Object2FloatMap<String> viewportScaleOverrides = new Object2FloatOpenHashMap<>();
 	private final Object2ObjectMap<String, TextureScaleOverride> textureScaleOverrides = new Object2ObjectOpenHashMap<>();
 	private final Object2ObjectMap<String, BlendModeOverride> blendModeOverrides = new Object2ObjectOpenHashMap<>();
 	private final Object2ObjectMap<String, ArrayList<BufferBlendInformation>> bufferBlendOverrides = new Object2ObjectOpenHashMap<>();
 	private final EnumMap<TextureStage, Object2ObjectMap<String, String>> customTextures = new EnumMap<>(TextureStage.class);
+	private final Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> customTexturePatching = new Object2ObjectOpenHashMap<>();
+	private final Object2ObjectMap<String, TextureDefinition> irisCustomTextures = new Object2ObjectOpenHashMap<>();
+	private final Object2ObjectMap<String, ViewportData> viewportScaleOverrides = new Object2ObjectOpenHashMap<>();
+	private final List<ImageInformation> irisCustomImages = new ArrayList<>();
+	private int customTexAmount = 0;
 	private final Object2ObjectMap<String, Object2BooleanMap<String>> explicitFlips = new Object2ObjectOpenHashMap<>();
 	private String noiseTexturePath = null;
+	CustomUniforms.Builder customUniforms = new CustomUniforms.Builder();
 	private Object2ObjectMap<String, String> conditionallyEnabledPrograms = new Object2ObjectOpenHashMap<>();
 	private List<String> requiredFeatureFlags = new ArrayList<>();
 	private List<String> optionalFeatureFlags = new ArrayList<>();
@@ -126,6 +140,16 @@ public class ShaderProperties {
 				}
 			}
 
+			if ("dhClouds".equals(key)) {
+				if ("off".equals(value)) {
+					dhCloudSetting = CloudSetting.OFF;
+				} else if ("on".equals(value) || "fancy".equals(value)) {
+					dhCloudSetting = CloudSetting.FANCY;
+				} else {
+					Iris.logger.error("Unrecognized DH clouds setting (expected off or on): " + value);
+				}
+			}
+
 			handleBooleanDirective(key, value, "oldHandLight", bool -> oldHandLight = bool);
 			handleBooleanDirective(key, value, "dynamicHandLight", bool -> dynamicHandLight = bool);
 			handleBooleanDirective(key, value, "oldLighting", bool -> oldLighting = bool);
@@ -153,20 +177,46 @@ public class ShaderProperties {
 			handleBooleanDirective(key, value, "supportsColorCorrection", bool -> supportsColorCorrection = bool);
 
 			// TODO: Min optifine versions, shader options layout / appearance / profiles
-			// TODO: Custom uniforms
+
+			handlePassDirective("variable.", key, value, pass -> {
+				String[] parts = pass.split("\\.");
+				if (parts.length != 2) {
+					Iris.logger.warn("Custom variables should take the form of `variable.<type>.<name> = <expression>. Ignoring " + key);
+					return;
+				}
+
+				customUniforms.addVariable(parts[0], parts[1], value, false);
+			});
+
+			handlePassDirective("uniform.", key, value, pass -> {
+				String[] parts = pass.split("\\.");
+				if (parts.length != 2) {
+					Iris.logger.warn("Custom uniforms should take the form of `uniform.<type>.<name> = <expression>. Ignoring " + key);
+					return;
+				}
+
+				customUniforms.addVariable(parts[0], parts[1], value, true);
+			});
 
 			handlePassDirective("scale.", key, value, pass -> {
-				float scale;
+				float scale, offsetX = 0.0f, offsetY = 0.0f;
+				String[] parts = value.split(" ");
 
 				try {
-					scale = Float.parseFloat(value);
-				} catch (NumberFormatException e) {
+					scale = Float.parseFloat(parts[0]);
+
+					if (parts.length > 1) {
+						offsetX = Float.parseFloat(parts[1]);
+						offsetY = Float.parseFloat(parts[2]);
+					}
+				} catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
 					Iris.logger.error("Unable to parse scale directive for " + pass + ": " + value, e);
 					return;
 				}
 
-				viewportScaleOverrides.put(pass, scale);
+				viewportScaleOverrides.put(pass, new ViewportData(scale, offsetX, offsetY));
 			});
+
 
 			handlePassDirective("size.buffer.", key, value, pass -> {
 				String[] parts = value.split(" ");
@@ -180,7 +230,7 @@ public class ShaderProperties {
 			});
 
 			handlePassDirective("alphaTest.", key, value, pass -> {
-				if ("off".equals(value)) {
+				if ("off".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) {
 					alphaTestOverrides.put(pass, AlphaTestOverride.OFF);
 					return;
 				}
@@ -279,12 +329,7 @@ public class ShaderProperties {
 
 			handleTwoArgDirective("texture.", key, value, (stageName, samplerName) -> {
 				String[] parts = value.split(" ");
-
-				// TODO: Support raw textures
-				if (parts.length > 1) {
-					Iris.logger.warn("Custom texture directive for stage " + stageName + ", sampler " + samplerName + " contains more parts than we expected: " + value);
-					return;
-				}
+				samplerName = samplerName.split("\\.")[0];
 
 				Optional<TextureStage> optionalTextureStage = TextureStage.parse(stageName);
 
@@ -295,8 +340,94 @@ public class ShaderProperties {
 
 				TextureStage stage = optionalTextureStage.get();
 
+				if (parts.length > 1) {
+					String newSamplerName = "customtex" + customTexAmount;
+					TextureDefinition.RawDefinition rawDefinition;
+					TextureType type;
+					if (parts.length == 6) {
+						// 1D texture handling
+						type = TextureType.TEXTURE_1D;
+						rawDefinition = new TextureDefinition.RawDefinition(parts[0], TextureType.valueOf(parts[1].toUpperCase(Locale.ROOT)), InternalTextureFormat.fromString(parts[2]).orElseThrow(IllegalArgumentException::new), Integer.parseInt(parts[3]), 0, 0, PixelFormat.fromString(parts[4]).orElseThrow(IllegalArgumentException::new), PixelType.fromString(parts[5]).orElseThrow(IllegalArgumentException::new));
+					} else if (parts.length == 7) {
+						// 2D texture handling
+						type = TextureType.valueOf(parts[1].toUpperCase(Locale.ROOT));
+						rawDefinition = new TextureDefinition.RawDefinition(parts[0], TextureType.valueOf(parts[1].toUpperCase(Locale.ROOT)), InternalTextureFormat.fromString(parts[2]).orElseThrow(IllegalArgumentException::new), Integer.parseInt(parts[3]), Integer.parseInt(parts[4]), 0, PixelFormat.fromString(parts[5]).orElseThrow(IllegalArgumentException::new), PixelType.fromString(parts[6]).orElseThrow(IllegalArgumentException::new));
+					} else if (parts.length == 8) {
+						// 3D texture handling
+						type = TextureType.TEXTURE_3D;
+						rawDefinition = new TextureDefinition.RawDefinition(parts[0], TextureType.valueOf(parts[1].toUpperCase(Locale.ROOT)), InternalTextureFormat.fromString(parts[2]).orElseThrow(IllegalArgumentException::new), Integer.parseInt(parts[3]), Integer.parseInt(parts[4]), Integer.parseInt(parts[5]), PixelFormat.fromString(parts[6]).orElseThrow(IllegalArgumentException::new), PixelType.fromString(parts[7]).orElseThrow(IllegalArgumentException::new));
+					} else {
+						Iris.logger.warn("Unknown texture directive for " + key + ": " + value);
+						return;
+					}
+
+					customTexAmount++;
+					irisCustomTextures.put(newSamplerName, rawDefinition);
+					customTexturePatching.put(new Tri<>(samplerName, type, stage), newSamplerName);
+					return;
+				}
+
 				customTextures.computeIfAbsent(stage, _stage -> new Object2ObjectOpenHashMap<>())
 						.put(samplerName, value);
+			});
+
+			handlePassDirective("image.", key, value, (imageName) -> {
+				String[] parts = value.split(" ");
+				String key2 = key.substring(6);
+
+				if (irisCustomImages.size() > 15) {
+					Iris.logger.error("Only up to 16 images are allowed, but tried to add another image! " + key);
+					return;
+				}
+
+				ImageInformation image;
+
+				String samplerName = parts[0];
+				if (samplerName.equals("none")) {
+					samplerName = null;
+				}
+				PixelFormat format = PixelFormat.fromString(parts[1]).orElse(null);
+				InternalTextureFormat internalFormat = InternalTextureFormat.fromString(parts[2]).orElse(null);
+				PixelType pixelType = PixelType.fromString(parts[3]).orElse(null);
+
+				if (format == null || internalFormat == null || pixelType == null) {
+					Iris.logger.error("Image " + key2 + " is invalid! Format: " + format + " Internal format: " + internalFormat + " Pixel type: " + pixelType);
+				}
+
+				boolean clear = Boolean.parseBoolean(parts[4]);
+
+				boolean relative = Boolean.parseBoolean(parts[5]);
+
+				if (relative) { // Is relative?
+					float relativeWidth = Float.parseFloat(parts[6]);
+					float relativeHeight = Float.parseFloat(parts[7]);
+					image = new ImageInformation(key2, samplerName, TextureType.TEXTURE_2D, format, internalFormat, pixelType, 0, 0, 0, clear, true, relativeWidth, relativeHeight);
+				} else {
+					TextureType type;
+					int width, height, depth;
+					if (parts.length == 7) {
+						type = TextureType.TEXTURE_1D;
+						width = Integer.parseInt(parts[6]);
+						height = 0;
+						depth = 0;
+					} else if (parts.length == 8) {
+						type = TextureType.TEXTURE_2D;
+						width = Integer.parseInt(parts[6]);
+						height = Integer.parseInt(parts[7]);
+						depth = 0;
+					} else if (parts.length == 9) {
+						type = TextureType.TEXTURE_3D;
+						width = Integer.parseInt(parts[6]);
+						height = Integer.parseInt(parts[7]);
+						depth = Integer.parseInt(parts[8]);
+					} else {
+						Iris.logger.error("Unknown image type! " + key2 + " = " + value);
+						return;
+					}
+					image = new ImageInformation(key2, samplerName, type, format, internalFormat, pixelType, width, height, depth, clear, false, 0, 0);
+				}
+
+				irisCustomImages.add(image);
 			});
 
 			handleTwoArgDirective("flip.", key, value, (pass, buffer) -> {
@@ -455,6 +586,10 @@ public class ShaderProperties {
 		return cloudSetting;
 	}
 
+	public CloudSetting getDHCloudSetting() {
+		return dhCloudSetting;
+	}
+
 	public OptionalBoolean getOldHandLight() {
 		return oldHandLight;
 	}
@@ -559,10 +694,6 @@ public class ShaderProperties {
 		return alphaTestOverrides;
 	}
 
-	public Object2FloatMap<String> getViewportScaleOverrides() {
-		return viewportScaleOverrides;
-	}
-
 	public Object2ObjectMap<String, TextureScaleOverride> getTextureScaleOverrides() {
 		return textureScaleOverrides;
 	}
@@ -577,6 +708,18 @@ public class ShaderProperties {
 
 	public EnumMap<TextureStage, Object2ObjectMap<String, String>> getCustomTextures() {
 		return customTextures;
+	}
+
+	public Object2ObjectMap<String, TextureDefinition> getIrisCustomTextures() {
+		return irisCustomTextures;
+	}
+
+	public Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> getCustomTexturePatching() {
+		return customTexturePatching;
+	}
+
+	public List<ImageInformation> getIrisCustomImages() {
+		return irisCustomImages;
 	}
 
 	public Optional<String> getNoiseTexturePath() {
@@ -625,5 +768,9 @@ public class ShaderProperties {
 
 	public OptionalBoolean supportsColorCorrection() {
 		return supportsColorCorrection;
+	}
+
+	public Object2ObjectMap<String, ViewportData> getViewportScaleOverrides() {
+		return viewportScaleOverrides;
 	}
 }

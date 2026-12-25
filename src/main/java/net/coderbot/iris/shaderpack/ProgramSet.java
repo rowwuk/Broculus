@@ -47,6 +47,8 @@ public class ProgramSet implements ProgramSetInterface {
 
 	private final ProgramSource gbuffersWater;
 	private final ProgramSource gbuffersHandWater;
+	private final ProgramSource dhTerrain;
+	private final ProgramSource dhWater;
 
 	private final ProgramSource[] composite;
 	private final ComputeSource[][] compositeCompute;
@@ -115,6 +117,8 @@ public class ProgramSet implements ProgramSetInterface {
 
 		this.gbuffersWater = readProgramSource(directory, sourceProvider, "gbuffers_water", this, shaderProperties);
 		this.gbuffersHandWater = readProgramSource(directory, sourceProvider, "gbuffers_hand_water", this, shaderProperties);
+		this.dhTerrain = readProgramSource(directory, sourceProvider, "dh_terrain", this, shaderProperties);
+		this.dhWater = readProgramSource(directory, sourceProvider, "dh_water", this, shaderProperties);
 
 		this.composite = readProgramArray(directory, sourceProvider, "composite", shaderProperties);
 		this.compositeCompute = new ComputeSource[composite.length][];
@@ -232,6 +236,8 @@ public class ProgramSet implements ProgramSetInterface {
 		programs.addAll(Arrays.asList(deferred));
 		programs.add(gbuffersWater);
 		programs.add(gbuffersHandWater);
+		programs.add(dhTerrain);
+		programs.add(dhWater);
 		programs.addAll(Arrays.asList(composite));
 		programs.add(compositeFinal);
 
@@ -373,6 +379,14 @@ public class ProgramSet implements ProgramSetInterface {
 
 	public Optional<ProgramSource> getGbuffersHandWater() {
 		return gbuffersHandWater.requireValid();
+	}
+
+	public Optional<ProgramSource> getDhTerrain() {
+		return dhTerrain.requireValid();
+	}
+
+	public Optional<ProgramSource> getDhWater() {
+		return dhWater.requireValid();
 	}
 
 	public ProgramSource[] getComposite() {

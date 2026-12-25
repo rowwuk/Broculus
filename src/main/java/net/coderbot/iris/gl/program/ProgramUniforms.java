@@ -166,14 +166,15 @@ public class ProgramUniforms {
 				return OptionalInt.empty();
 			}
 
-			// TODO: Temporary hack until custom uniforms are merged.
 			if ((!locations.containsKey(id) && !uniformNames.containsKey(name)) || name.equals("framemod8")) {
-				locations.put(id, name);
-				uniformNames.put(name, type);
+    			locations.put(id, name);
+    			uniformNames.put(name, type);
+			} else if (name.equals(locations.get(id)) && uniformNames.get(name) == type) {
+    			return OptionalInt.of(id);
 			} else {
-				Iris.logger.warn("[" + this.name + "] Duplicate uniform: " + type.toString().toLowerCase() + " " + name);
+    			Iris.logger.warn("[" + this.name + "] Duplicate uniform: " + type.toString().toLowerCase() + " " + name);
 
-				return OptionalInt.empty();
+    			return OptionalInt.empty();
 			}
 
 			return OptionalInt.of(id);
@@ -212,7 +213,7 @@ public class ProgramUniforms {
 					UniformType externalProvided = externalUniformNames.get(name);
 
 					if (externalProvided != null) {
-						if (externalProvided != expected) {
+						if (!isCompatible(externalProvided, expected)) {
 							String expectedName;
 
 							if (expected != null) {
@@ -242,7 +243,7 @@ public class ProgramUniforms {
 					provided = UniformType.FLOAT;
 				}
 
-				if (provided != null && provided != expected) {
+				if (provided != null && !isCompatible(provided, expected)) {
 					String expectedName;
 
 					if (expected != null) {
@@ -290,6 +291,8 @@ public class ProgramUniforms {
 			typeName = "float";
 		} else if (type == GL20C.GL_INT) {
 			typeName = "int";
+		} else if (type == GL20C.GL_BOOL) {
+			typeName = "bool";
 		} else if (type == GL20C.GL_FLOAT_MAT4) {
 			typeName = "mat4";
 		} else if (type == GL20C.GL_FLOAT_VEC4) {
@@ -336,6 +339,8 @@ public class ProgramUniforms {
 			return UniformType.FLOAT;
 		} else if (type == GL20C.GL_INT) {
 			return UniformType.INT;
+		} else if (type == GL20C.GL_BOOL) {
+			return UniformType.BOOL;
 		} else if (type == GL20C.GL_FLOAT_MAT4) {
 			return UniformType.MAT4;
 		} else if (type == GL20C.GL_FLOAT_VEC4) {
@@ -371,6 +376,15 @@ public class ProgramUniforms {
 		} else {
 			return null;
 		}
+	}
+
+	private static boolean isCompatible(UniformType provided, UniformType expected) {
+		if (provided == expected) {
+			return true;
+		}
+
+		return (provided == UniformType.INT && expected == UniformType.BOOL)
+				|| (provided == UniformType.BOOL && expected == UniformType.INT);
 	}
 
 	private static boolean isSampler(int type) {

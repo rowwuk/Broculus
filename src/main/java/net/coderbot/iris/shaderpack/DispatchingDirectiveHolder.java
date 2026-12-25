@@ -96,7 +96,7 @@ public class DispatchingDirectiveHolder implements DirectiveHolder {
 
 			if (consumer != null) {
 				try {
-					consumer.accept(Float.parseFloat(value));
+					consumer.accept(parseFloatDirective(value));
 				} catch (NumberFormatException e) {
 					Iris.logger.error("Failed to process " + directive, e);
 				}
@@ -246,6 +246,24 @@ public class DispatchingDirectiveHolder implements DirectiveHolder {
 			typeCheckHelper("int", stringConstVariables, directive);
 			typeCheckHelper("float", floatConstVariables, directive);
 		}
+	}
+
+	private static float parseFloatDirective(String value) {
+		String trimmed = value.trim();
+		int openParen = trimmed.indexOf('(');
+		if (openParen > 0 && trimmed.endsWith(")")) {
+			String constructor = trimmed.substring(0, openParen).trim();
+			if ("float".equals(constructor) || "double".equals(constructor)) {
+				String inner = trimmed.substring(openParen + 1, trimmed.length() - 1).trim();
+				if (!inner.isEmpty() && inner.indexOf(',') < 0 && inner.indexOf('(') < 0 && inner.indexOf(')') < 0) {
+					int closeParen = trimmed.indexOf(')');
+					if (closeParen == trimmed.length() - 1) {
+						return Float.parseFloat(inner);
+					}
+				}
+			}
+		}
+		return Float.parseFloat(value);
 	}
 
 	private void typeCheckHelper(String expected, Map<String, ? extends Object> candidates, ConstDirectiveParser.ConstDirective directive) {

@@ -22,8 +22,12 @@ import io.github.douira.glsl_transformer.cst.token_filter.ChannelFilter;
 import io.github.douira.glsl_transformer.cst.token_filter.TokenChannel;
 import io.github.douira.glsl_transformer.cst.token_filter.TokenFilter;
 import io.github.douira.glsl_transformer.util.LRUCache;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import net.coderbot.iris.gbuffer_overrides.matching.InputAvailability;
+import net.coderbot.iris.gl.texture.TextureType;
+import net.coderbot.iris.helpers.Tri;
 import net.coderbot.iris.pipeline.PatchedShaderPrinter;
+import net.coderbot.iris.shaderpack.texture.TextureStage;
 
 /**
  * The transform patcher (triforce 2) uses glsl-transformer's ASTTransformer to
@@ -165,10 +169,14 @@ public class TransformPatcher {
 						case SODIUM_TERRAIN:
 							SodiumTerrainTransformer.transform(transformer, tree, root, parameters);
 							break;
+						case DH:
+							DHTransformer.transform(transformer, tree, root, parameters);
+							break;
 						case COMPOSITE:
 							CompositeTransformer.transform(transformer, tree, root);
 							break;
 					}
+					TextureTransformer.transform(transformer, tree, root, parameters.textureStage, parameters.textureMap);
 					CompatibilityTransformer.transformEach(transformer, tree, root, parameters);
 				});
 			}
@@ -181,11 +189,55 @@ public class TransformPatcher {
 
 	private static final Pattern versionPattern = Pattern.compile("^.*#version\\s+(\\d+)", Pattern.DOTALL);
 
+	/**
+	 * Some 1.16.5 era shaderpacks use integer modulo, texelFetch2D or abs(int) in
+	 * #version 120 shaders without enabling GL_EXT_gpu_shader4. Drivers reject
+	 * those shaders unless the extension is enabled. Only inject it for shaders
+	 * that actually need it, and never touch #version 130+ shaders.
+	 */
+	private static String patchGpuShader4Extension(String source) {
+		if (source == null || source.contains("GL_EXT_gpu_shader4")) {
+			return source;
+		}
+
+		Matcher versionMatcher = Pattern.compile("(?m)^[ \\t]*#version[ \\t]+120\\b[^\\r\\n]*").matcher(source);
+		if (!versionMatcher.find()) {
+			return source;
+		}
+
+		String stripped = source.replaceAll("/\\*.*?\\*/", " ").replaceAll("//[^\\r\\n]*", " ");
+		stripped = stripped.replaceAll("\"(?:\\\\.|[^\"\\\\])*\"", "\"\"");
+		if (!stripped.contains("%") && !stripped.contains("texelFetch2D") && !stripped.contains("abs(")) {
+			return source;
+		}
+
+		int lineEnd = versionMatcher.end();
+		String lineTerminator = "";
+		if (lineEnd < source.length() && source.charAt(lineEnd) == '\r') {
+			lineTerminator = "\r";
+			lineEnd++;
+		}
+		if (lineEnd < source.length() && source.charAt(lineEnd) == '\n') {
+			lineTerminator += "\n";
+			lineEnd++;
+		} else if (lineTerminator.isEmpty()) {
+			lineTerminator = "\n";
+		}
+
+		return source.substring(0, lineEnd)
+				+ "#extension GL_EXT_gpu_shader4 : enable" + lineTerminator
+				+ source.substring(lineEnd);
+	}
+
 	private static Map<PatchShaderType, String> transform(String vertex, String geometry, String fragment, Parameters parameters) {
 		// stop if all are null
 		if (vertex == null && geometry == null && fragment == null) {
 			return null;
 		}
+
+		vertex = patchGpuShader4Extension(vertex);
+		geometry = patchGpuShader4Extension(geometry);
+		fragment = patchGpuShader4Extension(fragment);
 
 		// check if this has been cached
 		CacheKey key;
@@ -214,14 +266,38 @@ public class TransformPatcher {
 	}
 
 	public static Map<PatchShaderType, String> patchAttributes(String vertex, String geometry, String fragment, InputAvailability inputs) {
-		return transform(vertex, geometry, fragment, new AttributeParameters(Patch.ATTRIBUTES, geometry != null, inputs));
+		return patchAttributes(vertex, geometry, fragment, inputs, null);
+	}
+
+	public static Map<PatchShaderType, String> patchAttributes(String vertex, String geometry, String fragment, InputAvailability inputs,
+			Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, fragment, new AttributeParameters(Patch.ATTRIBUTES, geometry != null, inputs, TextureStage.GBUFFERS_AND_SHADOW, textureMap));
 	}
 
 	public static Map<PatchShaderType, String> patchSodiumTerrain(String vertex, String geometry, String fragment) {
-		return transform(vertex, geometry, fragment, new Parameters(Patch.SODIUM_TERRAIN));
+		return patchSodiumTerrain(vertex, geometry, fragment, null);
+	}
+
+	public static Map<PatchShaderType, String> patchSodiumTerrain(String vertex, String geometry, String fragment,
+			Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, fragment, new Parameters(Patch.SODIUM_TERRAIN, TextureStage.GBUFFERS_AND_SHADOW, textureMap));
+	}
+
+	public static Map<PatchShaderType, String> patchDH(String vertex, String geometry, String fragment) {
+		return patchDH(vertex, geometry, fragment, null);
+	}
+
+	public static Map<PatchShaderType, String> patchDH(String vertex, String geometry, String fragment,
+			Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, fragment, new Parameters(Patch.DH, TextureStage.GBUFFERS_AND_SHADOW, textureMap));
 	}
 
 	public static Map<PatchShaderType, String> patchComposite(String vertex, String geometry, String fragment) {
-		return transform(vertex, geometry, fragment, new Parameters(Patch.COMPOSITE));
+		return patchComposite(vertex, geometry, fragment, null, null);
+	}
+
+	public static Map<PatchShaderType, String> patchComposite(String vertex, String geometry, String fragment, TextureStage stage,
+			Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, fragment, new Parameters(Patch.COMPOSITE, stage, textureMap));
 	}
 }

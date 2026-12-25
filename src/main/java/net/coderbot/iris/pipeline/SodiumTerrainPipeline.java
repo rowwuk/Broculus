@@ -8,6 +8,7 @@ import java.util.function.IntFunction;
 import net.coderbot.iris.gl.program.ProgramImages;
 import net.coderbot.iris.gl.program.ProgramSamplers;
 import net.coderbot.iris.gl.program.ProgramUniforms;
+import net.coderbot.iris.gl.uniform.UniformType;
 import net.coderbot.iris.pipeline.transform.PatchShaderType;
 import net.coderbot.iris.pipeline.transform.TransformPatcher;
 import net.coderbot.iris.shaderpack.ProgramSet;
@@ -53,7 +54,8 @@ public class SodiumTerrainPipeline {
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
-				sources.getFragmentSource().orElse(null));
+				sources.getFragmentSource().orElse(null),
+				programSet.getPackDirectives().getTextureMap());
 			terrainVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			terrainGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			terrainFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
@@ -66,7 +68,8 @@ public class SodiumTerrainPipeline {
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
-				sources.getFragmentSource().orElse(null));
+				sources.getFragmentSource().orElse(null),
+				programSet.getPackDirectives().getTextureMap());
 			translucentVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			translucentGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			translucentFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
@@ -79,7 +82,8 @@ public class SodiumTerrainPipeline {
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
-				sources.getFragmentSource().orElse(null));
+				sources.getFragmentSource().orElse(null),
+				programSet.getPackDirectives().getTextureMap());
 			shadowVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			shadowGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			shadowFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
@@ -134,7 +138,14 @@ public class SodiumTerrainPipeline {
 		ProgramUniforms.Builder uniforms = ProgramUniforms.builder("<sodium shaders>", programId);
 
 		CommonUniforms.addCommonUniforms(uniforms, programSet.getPack().getIdMap(), programSet.getPackDirectives(), parent.getFrameUpdateNotifier());
+		if (parent instanceof DeferredWorldRenderingPipeline) {
+    		((DeferredWorldRenderingPipeline) parent).customUniforms.assignTo(uniforms);
+		}
 		BuiltinReplacementUniforms.addBuiltinReplacementUniforms(uniforms);
+
+		// These are set directly by IrisLodRenderProgram for DH's terrain shaders.
+		uniforms.externallyManagedUniform("modelOffset", UniformType.VEC3);
+		uniforms.externallyManagedUniform("mircoOffset", UniformType.FLOAT);
 
 		return uniforms.buildUniforms();
 	}

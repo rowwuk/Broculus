@@ -1,5 +1,6 @@
 package net.coderbot.iris.gl.texture;
 
+import java.util.Locale;
 import java.util.Optional;
 
 import org.lwjgl.opengl.GL11C;
@@ -40,7 +41,7 @@ public enum PixelType {
 
 	public static Optional<PixelType> fromString(String name) {
 		try {
-			return Optional.of(PixelType.valueOf(name));
+			return Optional.of(PixelType.valueOf(name.toUpperCase(Locale.US)));
 		} catch (IllegalArgumentException e) {
 			return Optional.empty();
 		}

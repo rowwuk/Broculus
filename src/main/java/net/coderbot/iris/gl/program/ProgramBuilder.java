@@ -118,12 +118,27 @@ public class ProgramBuilder extends ProgramUniforms.Builder implements SamplerHo
 	}
 
 	@Override
+	public boolean addDefaultSampler(net.coderbot.iris.gl.texture.TextureType type, IntSupplier sampler, String... names) {
+		return samplers.addDefaultSampler(type, sampler, names);
+	}
+
+	@Override
 	public boolean addDynamicSampler(IntSupplier sampler, String... names) {
 		return samplers.addDynamicSampler(sampler, names);
 	}
 
+	@Override
+	public boolean addDynamicSampler(net.coderbot.iris.gl.texture.TextureType type, IntSupplier sampler, String... names) {
+		return samplers.addDynamicSampler(type, sampler, names);
+	}
+
 	public boolean addDynamicSampler(IntSupplier sampler, ValueUpdateNotifier notifier, String... names) {
 		return samplers.addDynamicSampler(sampler, notifier, names);
+	}
+
+	@Override
+	public boolean addDynamicSampler(net.coderbot.iris.gl.texture.TextureType type, IntSupplier sampler, ValueUpdateNotifier notifier, String... names) {
+		return samplers.addDynamicSampler(type, sampler, notifier, names);
 	}
 
 	@Override

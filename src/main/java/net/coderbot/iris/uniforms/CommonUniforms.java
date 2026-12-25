@@ -9,6 +9,7 @@ import java.util.Objects;
 import com.mojang.blaze3d.platform.GlStateManager;
 
 import net.coderbot.iris.JomlConversions;
+import net.coderbot.iris.compat.dh.DHCompatBridge;
 import net.coderbot.iris.gl.state.StateUpdateNotifiers;
 import net.coderbot.iris.gl.uniform.DynamicUniformHolder;
 import net.coderbot.iris.gl.uniform.UniformHolder;
@@ -34,12 +35,14 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 
@@ -103,6 +106,39 @@ public final class CommonUniforms {
 		CommonUniforms.generalCommonUniforms(uniforms, updateNotifier, directives);
 	}
 
+	public static void addNonDynamicUniforms(UniformHolder uniforms, IdMap idMap, PackDirectives directives, FrameUpdateNotifier updateNotifier) {
+		CameraUniforms.addCameraUniforms(uniforms, updateNotifier);
+		ViewportUniforms.addViewportUniforms(uniforms);
+		WorldTimeUniforms.addWorldTimeUniforms(uniforms);
+		SystemTimeUniforms.addSystemTimeUniforms(uniforms);
+		new CelestialUniforms(directives.getSunPathRotation()).addCelestialUniforms(uniforms);
+		if (uniforms instanceof DynamicUniformHolder) {
+    		IdMapUniforms.addIdMapUniforms(updateNotifier, (DynamicUniformHolder) uniforms, idMap, directives.isOldHandLight());
+		}
+		IrisExclusiveUniforms.addIrisExclusiveUniforms(uniforms);
+		MatrixUniforms.addMatrixUniforms(uniforms, directives);
+		HardcodedCustomUniforms.addHardcodedCustomUniforms(uniforms, updateNotifier);
+		uniforms
+			.uniform1i(PER_TICK, "biome", CommonUniforms::getBiome)
+			.uniform1b(PER_TICK, "is_alive", CommonUniforms::isAlive);
+		BiomeParameters.addBiomeUniforms(uniforms);
+		CommonUniforms.generalCommonUniforms(uniforms, updateNotifier, directives);
+	}
+
+	private static int getBiome() {
+		LocalPlayer player = client.player;
+		if (player == null || player.level == null || client.level == null) {
+			return 0;
+		}
+
+		Biome biome = player.level.getBiomeManager().getBiome(player.blockPosition());
+		return client.level.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getId(biome);
+	}
+
+	private static boolean isAlive() {
+		return client.player == null || !client.player.isDeadOrDying();
+	}
+
 	public static void generalCommonUniforms(UniformHolder uniforms, FrameUpdateNotifier updateNotifier, PackDirectives directives) {
 		ExternallyManagedUniforms.addExternallyManagedUniforms116(uniforms);
 
@@ -135,7 +171,10 @@ public final class CommonUniforms {
 			.uniform1f(PER_TICK, "rainStrength", CommonUniforms::getRainStrength)
 			.uniform1f(PER_TICK, "wetness", new SmoothedFloat(directives.getWetnessHalfLife(), directives.getDrynessHalfLife(), CommonUniforms::getRainStrength, updateNotifier))
 			.uniform3d(PER_FRAME, "skyColor", CommonUniforms::getSkyColor)
-			.uniform3d(PER_FRAME, "fogColor", CapturedRenderingState.INSTANCE::getFogColor);
+			.uniform3d(PER_FRAME, "fogColor", CapturedRenderingState.INSTANCE::getFogColor)
+			.uniform1f(PER_FRAME, "dhFarPlane", DHCompatBridge::getFarPlane)
+			.uniform1f(PER_FRAME, "dhNearPlane", DHCompatBridge::getNearPlane)
+			.uniform1i(PER_FRAME, "dhRenderDistance", DHCompatBridge::getRenderDistance);
 	}
 
 	private static boolean isOnGround() {

@@ -229,6 +229,30 @@ public abstract class NormalHelper {
 		tangenty *= tcoeff;
 		tangentz *= tcoeff;
 
+		if (!Float.isFinite(tangentx) || !Float.isFinite(tangenty) || !Float.isFinite(tangentz)
+				|| (tangentx * tangentx + tangenty * tangenty + tangentz * tangentz) < 1.0E-8F) {
+			if (Math.abs(normalY) < 0.9F) {
+				tangentx = -normalZ;
+				tangenty = 0.0F;
+				tangentz = normalX;
+			} else {
+				tangentx = 1.0F;
+				tangenty = 0.0F;
+				tangentz = 0.0F;
+			}
+			float invLen = rsqrt(tangentx * tangentx + tangenty * tangenty + tangentz * tangentz);
+			if (Float.isFinite(invLen)) {
+				tangentx *= invLen;
+				tangenty *= invLen;
+				tangentz *= invLen;
+			} else {
+				tangentx = 1.0F;
+				tangenty = 0.0F;
+				tangentz = 0.0F;
+			}
+		}
+
+
 		float bitangentx = f * (-deltaU2 * edge1x + deltaU1 * edge2x);
 		float bitangenty = f * (-deltaU2 * edge1y + deltaU1 * edge2y);
 		float bitangentz = f * (-deltaU2 * edge1z + deltaU1 * edge2z);
@@ -315,6 +339,30 @@ public abstract class NormalHelper {
 		tangentx *= tcoeff;
 		tangenty *= tcoeff;
 		tangentz *= tcoeff;
+
+		if (!Float.isFinite(tangentx) || !Float.isFinite(tangenty) || !Float.isFinite(tangentz)
+				|| (tangentx * tangentx + tangenty * tangenty + tangentz * tangentz) < 1.0E-8F) {
+			if (Math.abs(normalY) < 0.9F) {
+				tangentx = -normalZ;
+				tangenty = 0.0F;
+				tangentz = normalX;
+			} else {
+				tangentx = 1.0F;
+				tangenty = 0.0F;
+				tangentz = 0.0F;
+			}
+			float invLen = rsqrt(tangentx * tangentx + tangenty * tangenty + tangentz * tangentz);
+			if (Float.isFinite(invLen)) {
+				tangentx *= invLen;
+				tangenty *= invLen;
+				tangentz *= invLen;
+			} else {
+				tangentx = 1.0F;
+				tangenty = 0.0F;
+				tangentz = 0.0F;
+			}
+		}
+
 
 		float bitangentx = f * (-deltaU2 * edge1x + deltaU1 * edge2x);
 		float bitangenty = f * (-deltaU2 * edge1y + deltaU1 * edge2y);

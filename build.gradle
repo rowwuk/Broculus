@@ -17,7 +17,8 @@ loom {
 				"mixins.oculus.optimized-stitching.json",
 				"oculus-batched-entity-rendering.mixins.json",
 				"mixins.oculus.compat.sodium.json",
-				"mixins.oculus.compat.json"
+				"mixins.oculus.compat.json",
+				"mixins.oculus.compat.dh.json"
 		]
 	}
 	mixin.defaultRefmapName = "oculus-mixins-refmap.json"
@@ -56,6 +57,7 @@ dependencies {
 	modCompileOnly "maven.modrinth:rubidium:0.2.13"
 	//modCompileOnly "me.jellysquid.mods:Rubidium:0.2.13"
 	modCompileOnly "curse.maven:epic-fight-mod-405076:4029362"
+	modCompileOnly files("../DistantHorizons-3.4.1-1.16.5-fabric-forge.jar")
 
 	modRuntimeOnly "curse.maven:lazydfu-460819:3249059"
 

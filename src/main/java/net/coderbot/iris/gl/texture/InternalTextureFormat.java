@@ -1,5 +1,6 @@
 package net.coderbot.iris.gl.texture;
 
+import java.util.Locale;
 import java.util.Optional;
 
 import org.lwjgl.opengl.GL11C;
@@ -91,7 +92,7 @@ public enum InternalTextureFormat {
 
 	public static Optional<InternalTextureFormat> fromString(String name) {
 		try {
-			return Optional.of(InternalTextureFormat.valueOf(name));
+			return Optional.of(InternalTextureFormat.valueOf(name.toUpperCase(Locale.US)));
 		} catch (IllegalArgumentException e) {
 			return Optional.empty();
 		}
