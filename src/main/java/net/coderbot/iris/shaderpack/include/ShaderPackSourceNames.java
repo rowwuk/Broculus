@@ -48,6 +48,8 @@ public class ShaderPackSourceNames {
 	private static ImmutableList<String> findPotentialStarts() {
 		ImmutableList.Builder<String> potentialFileNames = ImmutableList.builder();
 
+		addComputeStarts(potentialFileNames, "setup");
+
 		// TODO: Iterate over program groups for exact iteration order.
 		for (ProgramArrayId programArrayId : ProgramArrayId.values()) {
 			for (int i = 0; i < programArrayId.getNumPrograms(); i++) {

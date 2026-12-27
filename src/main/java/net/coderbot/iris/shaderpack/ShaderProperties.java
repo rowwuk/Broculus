@@ -171,7 +171,13 @@ public class ShaderProperties {
 			handleBooleanDirective(key, value, "beacon.beam.depth", bool -> beaconBeamDepth = bool);
 			handleBooleanDirective(key, value, "separateAo", bool -> separateAo = bool);
 			handleBooleanDirective(key, value, "frustum.culling", bool -> frustumCulling = bool);
-			handleBooleanDirective(key, value, "shadow.culling", bool -> shadowCulling = bool);
+			if ("shadow.culling".equals(key) && "reversed".equals(value)) {
+				// Newer Iris versions keep everything near the player and cull normally further away. Not supported here,
+				// but the default does no worse: packs that write to images in the shadow pass only get distance culling.
+				shadowCulling = OptionalBoolean.DEFAULT;
+			} else {
+				handleBooleanDirective(key, value, "shadow.culling", bool -> shadowCulling = bool);
+			}
 			handleBooleanDirective(key, value, "particles.before.deferred", bool -> particlesBeforeDeferred = bool);
 			handleBooleanDirective(key, value, "prepareBeforeShadow", bool -> prepareBeforeShadow = bool);
 			handleBooleanDirective(key, value, "supportsColorCorrection", bool -> supportsColorCorrection = bool);
@@ -392,6 +398,7 @@ public class ShaderProperties {
 
 				if (format == null || internalFormat == null || pixelType == null) {
 					Iris.logger.error("Image " + key2 + " is invalid! Format: " + format + " Internal format: " + internalFormat + " Pixel type: " + pixelType);
+					return;
 				}
 
 				boolean clear = Boolean.parseBoolean(parts[4]);

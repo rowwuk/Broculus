@@ -151,6 +151,7 @@ public class CompositeRenderer {
 			pass.stageReadsFromAlt = flipped;
 			pass.framebuffer = framebuffer;
 			pass.viewportScale = directives.getViewportScale();
+			pass.blendModeOverride = directives.getBlendModeOverride().orElse(null);
 			pass.mipmappedBuffers = directives.getMipmappedBuffers();
 			pass.flippedAtLeastOnce = flippedAtLeastOnceSnapshot;
 
@@ -233,12 +234,12 @@ public class CompositeRenderer {
 			boolean ranCompute = false;
 			for (ComputeProgram computeProgram : renderPass.computes) {
 				if (computeProgram != null) {
-        			ranCompute = true;
-        			computeProgram.use();
-        			this.customUniforms.push(computeProgram);
-        			com.mojang.blaze3d.pipeline.RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        			computeProgram.dispatch(main.width, main.height);
-    }
+					ranCompute = true;
+					computeProgram.use();
+					this.customUniforms.push(computeProgram);
+					com.mojang.blaze3d.pipeline.RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+					computeProgram.dispatch(main.width, main.height);
+				}
 			}
 
 			if (ranCompute) {
@@ -268,9 +269,9 @@ public class CompositeRenderer {
 			renderPass.framebuffer.bind();
 			renderPass.program.use();
 			if (renderPass.blendModeOverride != null) {
-    			renderPass.blendModeOverride.apply();
+				renderPass.blendModeOverride.apply();
 			} else {
-    			RenderSystem.disableBlend();
+				RenderSystem.disableBlend();
 			}
 			this.customUniforms.push(renderPass.program);
 			FullScreenQuadRenderer.INSTANCE.renderQuad();
@@ -415,6 +416,7 @@ public class CompositeRenderer {
 				centerDepthSampler.setUsage(builder.addDynamicSampler(centerDepthSampler::getCenterDepthTexture, "iris_centerDepthSmooth"));
 
 				programs[i] = builder.buildCompute();
+				this.customUniforms.mapholderToPass(builder, programs[i]);
 
 				programs[i].setWorkGroupInfo(source.getWorkGroupRelative(), source.getWorkGroups());
 			}

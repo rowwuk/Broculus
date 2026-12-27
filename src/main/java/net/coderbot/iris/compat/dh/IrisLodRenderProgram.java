@@ -163,6 +163,7 @@ public final class IrisLodRenderProgram implements IDhApiShaderProgram {
 
 	private static final class ProgramState {
 		private final int id;
+		private final SodiumTerrainPipeline pipeline;
 		private final ProgramUniforms uniforms;
 		private final ProgramSamplers samplers;
 		private final ProgramImages images;
@@ -179,9 +180,10 @@ public final class IrisLodRenderProgram implements IDhApiShaderProgram {
 		private final int dhProjection;
 		private final int dhProjectionInverse;
 
-		private ProgramState(int id, ProgramUniforms uniforms, ProgramSamplers samplers, ProgramImages images,
+		private ProgramState(int id, SodiumTerrainPipeline pipeline, ProgramUniforms uniforms, ProgramSamplers samplers, ProgramImages images,
 							 ProgramSource source) {
 			this.id = id;
+			this.pipeline = pipeline;
 			this.uniforms = uniforms;
 			this.samplers = samplers;
 			this.images = images;
@@ -245,7 +247,7 @@ public final class IrisLodRenderProgram implements IDhApiShaderProgram {
 				geometryShader.destroy();
 			}
 
-			return new ProgramState(id, pipeline.initUniforms(id), pipeline.initTerrainSamplers(id),
+			return new ProgramState(id, pipeline, pipeline.initUniforms(id), pipeline.initTerrainSamplers(id),
 				pipeline.initTerrainImages(id), source);
 		}
 
@@ -269,6 +271,7 @@ public final class IrisLodRenderProgram implements IDhApiShaderProgram {
 
 		private void updateResources() {
 			this.uniforms.update();
+			this.pipeline.pushCustomUniforms(this.uniforms);
 			this.samplers.update();
 			this.images.update();
 		}

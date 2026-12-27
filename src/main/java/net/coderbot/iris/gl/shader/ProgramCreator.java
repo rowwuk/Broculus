@@ -25,6 +25,11 @@ public class ProgramCreator {
 		IrisRenderSystem.bindAttributeLocation(program, 13, "at_tangent");
 		IrisRenderSystem.bindAttributeLocation(program, 14, "at_midBlock");
 
+		// Injected by DHTransformer. IrisLodRenderProgram feeds these at fixed locations.
+		IrisRenderSystem.bindAttributeLocation(program, 0, "vPosition");
+		IrisRenderSystem.bindAttributeLocation(program, 1, "iris_color");
+		IrisRenderSystem.bindAttributeLocation(program, 2, "irisExtra");
+
 		for (GlShader shader : shaders) {
 			GlStateManager.glAttachShader(program, shader.getHandle());
 		}

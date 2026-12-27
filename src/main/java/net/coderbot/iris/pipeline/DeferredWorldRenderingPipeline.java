@@ -52,6 +52,7 @@ import net.coderbot.iris.gl.program.Program;
 import net.coderbot.iris.gl.program.ProgramBuilder;
 import net.coderbot.iris.gl.program.ProgramImages;
 import net.coderbot.iris.gl.program.ProgramSamplers;
+import net.coderbot.iris.gl.sampler.SamplerLimits;
 import net.coderbot.iris.gl.texture.DepthBufferFormat;
 import net.coderbot.iris.layer.GbufferPrograms;
 import net.coderbot.iris.mixin.GlStateManagerAccessor;
@@ -110,6 +111,9 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private ShadowRenderTargets shadowRenderTargets;
 	@Nullable
 	private ComputeProgram[] shadowComputes;
+	private final ComputeProgram[] setupComputes;
+	private final ComputeProgram[][] shadowCompComputes;
+	private boolean shouldRunSetup = true;
 	private final Supplier<ShadowRenderTargets> shadowTargetsSupplier;
 
 	private final ProgramTable<Pass> table;
@@ -477,6 +481,18 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			shadowRenderer == null ? null : createShadowTerrainSamplers, createTerrainImages,
 			shadowRenderer == null ? null : createShadowTerrainImages);
 		this.dhCompat = DHCompatBridge.create(this, programs);
+
+		this.setupComputes = createFullScreenComputes(programs.getSetup(), programs, TextureStage.SHADOWCOMP,
+			() -> flippedBeforeShadow);
+
+		ComputeSource[][] shadowCompSources = programs.getShadowCompCompute();
+		this.shadowCompComputes = new ComputeProgram[shadowCompSources.length][];
+
+		for (int i = 0; i < shadowCompSources.length; i++) {
+			this.shadowCompComputes[i] = createFullScreenComputes(shadowCompSources[i], programs, TextureStage.SHADOWCOMP,
+				() -> shouldRenderPrepareBeforeShadow ? flippedAfterPrepare : flippedBeforeShadow);
+		}
+
 		this.customUniforms.optimise();
 
 		if (programs.getPackDirectives().supportsColorCorrection()) {
@@ -859,9 +875,9 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 			if (program != null && !sodiumTerrainRendering) {
 				program.use();
+				// Only valid while our own program is bound. Sodium terrain programs get their own upload.
+				customUniforms.push(this);
 			}
-
-			customUniforms.push(this);
 
 			if (alphaTestOverride != null) {
 				alphaTestOverride.apply();
@@ -915,8 +931,17 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		// Destroy the composite rendering pipeline
 		//
 		// This destroys all the loaded composite programs as well.
+		prepareRenderer.destroy();
 		compositeRenderer.destroy();
 		deferredRenderer.destroy();
+
+		destroyComputes(setupComputes);
+		destroyComputes(shadowComputes);
+
+		for (ComputeProgram[] computes : shadowCompComputes) {
+			destroyComputes(computes);
+		}
+
 		finalPassRenderer.destroy();
 		centerDepthSampler.destroy();
 
@@ -945,6 +970,14 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		// Destroy custom textures and the static samplers (normals, specular, and noise)
 		customTextureManager.destroy();
 		whitePixel.releaseId();
+	}
+
+	private static void destroyComputes(ComputeProgram[] computes) {
+		for (ComputeProgram compute : computes) {
+			if (compute != null) {
+				compute.destroy();
+			}
+		}
 	}
 
 	private static void destroyPasses(ProgramTable<Pass> table) {
@@ -988,11 +1021,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 				ImmutableList<ClearPass> passes;
 
-				for (ComputeProgram computeProgram : shadowComputes) {
-					if (computeProgram != null) {
-						computeProgram.dispatch(shadowMapResolution, shadowMapResolution);
-					}
-				}
+				dispatchComputes(shadowComputes, shadowMapResolution, shadowMapResolution);
 
 				if (shadowRenderTargets.isFullClearRequired()) {
 					passes = shadowClearPassesFull;
@@ -1034,6 +1063,12 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				packDirectives.getRenderTargetDirectives());
 		}
 
+		if (changed || shouldRunSetup) {
+			// Setup programs run once on load, and again whenever the size of the screen changes.
+			shouldRunSetup = false;
+			dispatchComputes(setupComputes, main.width, main.height);
+		}
+
 		if (changed || IrisVideoSettings.colorSpace != currentColorSpace) {
 			currentColorSpace = IrisVideoSettings.colorSpace;
 			colorSpaceConverter.rebuildProgram(main.width, main.height, currentColorSpace);
@@ -1060,6 +1095,93 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		// Reset framebuffer and viewport
 		Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+	}
+
+	/**
+	 * Runs the given compute programs in order, and makes their writes visible to whatever comes next.
+	 */
+	private void dispatchComputes(ComputeProgram[] computes, float width, float height) {
+		boolean ranCompute = false;
+
+		for (ComputeProgram compute : computes) {
+			if (compute != null) {
+				if (!ranCompute) {
+					// Make preceding writes, such as voxelization in the shadow pass, visible.
+					IrisRenderSystem.memoryBarrier(40);
+					ranCompute = true;
+				}
+
+				compute.use();
+				this.customUniforms.push(compute);
+				compute.dispatch(width, height);
+			}
+		}
+
+		if (!ranCompute) {
+			return;
+		}
+
+		IrisRenderSystem.memoryBarrier(40);
+
+		ComputeProgram.unbind();
+		ProgramSamplers.clearActiveSamplers();
+
+		for (int i = 0; i < SamplerLimits.get().getMaxTextureUnits(); i++) {
+			// Same cleanup as in CompositeRenderer
+			RenderSystem.activeTexture(GL15C.GL_TEXTURE0 + i);
+			RenderSystem.bindTexture(0);
+		}
+
+		RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
+	}
+
+	/**
+	 * Creates the compute programs of the setup and shadowcomp stages.
+	 */
+	private ComputeProgram[] createFullScreenComputes(ComputeSource[] sources, ProgramSet programSet, TextureStage stage,
+													  Supplier<ImmutableSet<Integer>> flipped) {
+		ComputeProgram[] programs = new ComputeProgram[sources.length];
+
+		for (int i = 0; i < programs.length; i++) {
+			ComputeSource source = sources[i];
+
+			if (source == null || !source.getSource().isPresent()) {
+				continue;
+			}
+
+			ProgramBuilder builder;
+
+			try {
+				builder = ProgramBuilder.beginCompute(source.getName(), source.getSource().get(), IrisSamplers.COMPOSITE_RESERVED_TEXTURE_UNITS);
+			} catch (RuntimeException e) {
+				// TODO: Better error handling
+				throw new RuntimeException("Shader compilation failed!", e);
+			}
+
+			ProgramSamplers.CustomTextureSamplerInterceptor samplers =
+				ProgramSamplers.customTextureSamplerInterceptor(builder, customTextureManager.getCustomTextureIdMap(stage));
+
+			CommonUniforms.addCommonUniforms(builder, programSet.getPack().getIdMap(), programSet.getPackDirectives(), updateNotifier);
+			this.customUniforms.assignTo(builder);
+
+			IrisSamplers.addRenderTargetSamplers(samplers, flipped, renderTargets, true);
+			IrisSamplers.addCustomTextures(builder, customTextureManager.getIrisCustomTextures());
+			IrisSamplers.addCustomImages(samplers, customImages);
+			IrisImages.addRenderTargetImages(builder, flipped, renderTargets);
+			IrisImages.addCustomImages(builder, customImages);
+			IrisSamplers.addNoiseSampler(samplers, customTextureManager.getNoiseTexture());
+
+			if (IrisSamplers.hasShadowSamplers(samplers) || IrisImages.hasShadowImages(builder)) {
+				IrisSamplers.addShadowSamplers(samplers, shadowTargetsSupplier.get());
+				IrisImages.addShadowColorImages(builder, shadowTargetsSupplier.get());
+			}
+
+			programs[i] = builder.buildCompute();
+			this.customUniforms.mapholderToPass(builder, programs[i]);
+			programs[i].setWorkGroupInfo(source.getWorkGroupRelative(), source.getWorkGroups());
+		}
+
+		return programs;
 	}
 
 	private ComputeProgram[] createShadowComputes(ComputeSource[] compute, ProgramSet programSet) {
@@ -1175,6 +1297,10 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			// needed to remove blend mode overrides and similar
 			beginPass(null);
 			isRenderingShadow = false;
+
+			for (ComputeProgram[] computes : shadowCompComputes) {
+				dispatchComputes(computes, shadowMapResolution, shadowMapResolution);
+			}
 		}
 
 		if (!shouldRenderPrepareBeforeShadow) {
