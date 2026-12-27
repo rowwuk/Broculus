@@ -15,13 +15,13 @@ Paths are relative to `src/main/java/net/coderbot/iris/`.
 
 ## Where the fixes are
 
-All on `muimidev/broculus`, in these fix branches and in the main branch for each version.
+All on `muimidev/broculus`, in the main branch for each version.
 
-| Version | Fix branch | Commit | State |
+| Version | Branch | Last fix commit | State |
 | --- | --- | --- | --- |
-| 1.16.5 | `fix/photon-1.16.5` | `324085b2` | Tested in-game on a software renderer |
-| 1.18.2 | `fix/shared-1.18.2` | `f7f27893` | Tested in-game on a software renderer |
-| 1.19.2 | `fix/shared-1.19.2` | `dab1e99c` | Tested in-game on a software renderer |
+| 1.16.5 | `1.16.5` | `324085b2` | Tested in-game on a software renderer |
+| 1.18.2 | `1.18.2` | `f7f27893` | Tested in-game on a software renderer |
+| 1.19.2 | `1.19.2` | `dab1e99c` | Tested in-game on a software renderer |
 
 `rowwuk/Broculus` does not have these until a pull request is opened and merged.
 
@@ -164,5 +164,5 @@ On 1.18.2 with Embeddium, each world join or dimension change can log `GL_INVALI
 
 ## What to do next
 
-1. Get the three fix branches into `rowwuk/Broculus`.
+1. Get the fixes from the three branches into `rowwuk/Broculus`.
 2. Try the jars on a real GPU with Embeddium and Distant Horizons, including far-away LODs.
