@@ -28,7 +28,11 @@ public class CustomUniforms implements FunctionContext {
 	private final Map<String, Expression> variablesExpressions = new Object2ObjectLinkedOpenHashMap<>();
 	private final CustomUniformFixedInputUniformsHolder inputHolder;
 	private final List<CachedUniform> uniforms = new ArrayList<>();
-	private final List<CachedUniform> uniformOrder;
+	/** Every working uniform, with dependencies before their dependents. */
+	private final List<CachedUniform> allUniforms;
+	/** The subset of {@link #allUniforms} that is updated each frame. */
+	private List<CachedUniform> uniformOrder;
+	private boolean optimised = false;
 	private final Map<Object, Object2IntMap<CachedUniform>> locationMap = new Object2ObjectOpenHashMap<>();
 	private final Map<CachedUniform, List<CachedUniform>> dependsOn;
 	private final Map<CachedUniform, List<CachedUniform>> requiredBy;
@@ -163,6 +167,7 @@ public class CustomUniforms implements FunctionContext {
 				);
 			}
 
+			this.allUniforms = ordered;
 			this.uniformOrder = ordered;
 		}
 	}
@@ -180,7 +185,7 @@ public class CustomUniforms implements FunctionContext {
 
 	public void assignTo(LocationalUniformHolder targetHolder) {
 		Object2IntMap<CachedUniform> locations = new Object2IntOpenHashMap<>();
-		for (CachedUniform uniform : this.uniformOrder) {
+		for (CachedUniform uniform : this.allUniforms) {
 			try {
 				OptionalInt location = targetHolder.location(uniform.getName(), Type.convert(uniform.getType()));
 				if (location.isPresent()) {
@@ -194,7 +199,19 @@ public class CustomUniforms implements FunctionContext {
 	}
 
 	public void mapholderToPass(LocationalUniformHolder holder, Object pass) {
-		locationMap.put(pass, locationMap.remove(holder));
+		Object2IntMap<CachedUniform> locations = locationMap.remove(holder);
+
+		if (locations == null) {
+			return;
+		}
+
+		locationMap.put(pass, locations);
+
+		// Sodium terrain programs are created lazily, long after the pipeline called optimise(). Make sure that uniforms
+		// which are only used by such a program are updated too.
+		if (optimised && !uniformOrder.containsAll(locations.keySet())) {
+			optimise();
+		}
 	}
 
 
@@ -215,7 +232,7 @@ public class CustomUniforms implements FunctionContext {
 	 * This function will do the following:
 	 * <ul>
 	 *     <li>
-	 *         Remove unused uniforms
+	 *         Skip updating unused uniforms
 	 *     </li>
 	 *     <li>
 	 *         TODO: Create separate push lists for each renderpass
@@ -231,43 +248,38 @@ public class CustomUniforms implements FunctionContext {
 	 * </ul>
 	 */
 	public void optimise() {
+		Set<CachedUniform> used = new ObjectOpenHashSet<>();
 
-		Object2IntMap<CachedUniform> dependedByCount = new Object2IntOpenHashMap<>();
-
-		// Count the times a uniform is depended on
-		for (List<CachedUniform> dependencies : this.dependsOn.values()) {
-			for (CachedUniform dependency : dependencies) {
-				dependedByCount.mergeInt(dependency, 1, Integer::sum);
-			}
-		}
-
-		// Count the times a pass depends on a uniform
-		// ensures they wont ever be removed
 		for (Object2IntMap<CachedUniform> map : this.locationMap.values()) {
-			for (CachedUniform cachedUniform : map.keySet()) {
-				dependedByCount.mergeInt(cachedUniform, 1, Integer::sum);
+			used.addAll(map.keySet());
+		}
+
+		// Dependencies always come before their dependents in allUniforms, so walking it backwards finds everything that
+		// is needed, directly or indirectly, by at least one pass.
+		for (int i = this.allUniforms.size() - 1; i >= 0; i--) {
+			CachedUniform uniform = this.allUniforms.get(i);
+
+			if (used.contains(uniform)) {
+				used.addAll(this.dependsOn.getOrDefault(uniform, Collections.emptyList()));
 			}
 		}
 
+		Set<CachedUniform> previouslyActive = new ObjectOpenHashSet<>(this.uniformOrder);
+		List<CachedUniform> active = new ObjectArrayList<>();
 
-		Set<CachedUniform> unused = new ObjectOpenHashSet<>();
-		for (int i = this.uniformOrder.size() - 1; i >= 0; i--) {
-			CachedUniform uniform = this.uniformOrder.get(i);
-			if (!dependedByCount.containsKey(uniform)) {
-				// not used
-				unused.add(uniform);
-				// remove dependencies
-				List<CachedUniform> dependencies = this.dependsOn.get(uniform);
-				if (dependencies != null) {
-					for (CachedUniform dependency : dependencies) {
-						// reduce count by 1
-						dependedByCount.computeIntIfPresent(dependency, (key, value) -> value - 1);
-					}
+		for (CachedUniform uniform : this.allUniforms) {
+			if (used.contains(uniform)) {
+				active.add(uniform);
+
+				if (!previouslyActive.contains(uniform)) {
+					// This was skipped by the last update() call, so it doesn't have a usable value yet.
+					uniform.update();
 				}
 			}
 		}
 
-		this.uniformOrder.removeAll(unused);
+		this.uniformOrder = active;
+		this.optimised = true;
 	}
 
 	@Override
