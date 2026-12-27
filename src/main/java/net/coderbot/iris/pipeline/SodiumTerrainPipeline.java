@@ -139,7 +139,7 @@ public class SodiumTerrainPipeline {
 
 		CommonUniforms.addCommonUniforms(uniforms, programSet.getPack().getIdMap(), programSet.getPackDirectives(), parent.getFrameUpdateNotifier());
 		if (parent instanceof DeferredWorldRenderingPipeline) {
-    		((DeferredWorldRenderingPipeline) parent).customUniforms.assignTo(uniforms);
+			((DeferredWorldRenderingPipeline) parent).customUniforms.assignTo(uniforms);
 		}
 		BuiltinReplacementUniforms.addBuiltinReplacementUniforms(uniforms);
 
@@ -147,7 +147,23 @@ public class SodiumTerrainPipeline {
 		uniforms.externallyManagedUniform("modelOffset", UniformType.VEC3);
 		uniforms.externallyManagedUniform("mircoOffset", UniformType.FLOAT);
 
-		return uniforms.buildUniforms();
+		ProgramUniforms built = uniforms.buildUniforms();
+
+		if (parent instanceof DeferredWorldRenderingPipeline) {
+			((DeferredWorldRenderingPipeline) parent).customUniforms.mapholderToPass(uniforms, built);
+		}
+
+		return built;
+	}
+
+	/**
+	 * Uploads the custom uniforms of the shader pack to a program initialized with {@link #initUniforms(int)}. That
+	 * program must be in use.
+	 */
+	public void pushCustomUniforms(ProgramUniforms uniforms) {
+		if (parent instanceof DeferredWorldRenderingPipeline) {
+			((DeferredWorldRenderingPipeline) parent).customUniforms.push(uniforms);
+		}
 	}
 
 	public boolean hasShadowPass() {

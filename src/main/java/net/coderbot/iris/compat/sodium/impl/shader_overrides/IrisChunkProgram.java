@@ -15,12 +15,15 @@ import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.program.ProgramImages;
 import net.coderbot.iris.gl.program.ProgramSamplers;
 import net.coderbot.iris.gl.program.ProgramUniforms;
+import net.coderbot.iris.pipeline.SodiumTerrainPipeline;
 import net.minecraft.resources.ResourceLocation;
 
 public class IrisChunkProgram extends ChunkProgram {
 	// Uniform variable binding indexes
 	private final int uModelViewMatrix;
 	private final int uNormalMatrix;
+
+	private final SodiumTerrainPipeline pipeline;
 
 	@Nullable
 	private final ProgramUniforms irisProgramUniforms;
@@ -31,12 +34,13 @@ public class IrisChunkProgram extends ChunkProgram {
 	@Nullable
 	private final ProgramImages irisProgramImages;
 
-	public IrisChunkProgram(RenderDevice owner, ResourceLocation name, int handle,
+	public IrisChunkProgram(RenderDevice owner, ResourceLocation name, int handle, SodiumTerrainPipeline pipeline,
 							@Nullable ProgramUniforms irisProgramUniforms, @Nullable ProgramSamplers irisProgramSamplers,
 							@Nullable ProgramImages irisProgramImages) {
 		super(owner, name, handle, ChunkShaderFogComponent.None::new);
 		this.uModelViewMatrix = this.getUniformLocation("iris_ModelViewMatrix");
 		this.uNormalMatrix = this.getUniformLocation("iris_NormalMatrix");
+		this.pipeline = pipeline;
 		this.irisProgramUniforms = irisProgramUniforms;
 		this.irisProgramSamplers = irisProgramSamplers;
 		this.irisProgramImages = irisProgramImages;
@@ -47,6 +51,7 @@ public class IrisChunkProgram extends ChunkProgram {
 
 		if (irisProgramUniforms != null) {
 			irisProgramUniforms.update();
+			pipeline.pushCustomUniforms(irisProgramUniforms);
 		}
 
 		if (irisProgramSamplers != null) {

@@ -118,16 +118,16 @@ public class IrisFunctions {
 			IrisFunctions.<II2BFunction>addBooleanVectorizable("equals", (a, b) -> a == b);
 			IrisFunctions.<FF2BFunction>add("equals", (a, b) -> a == b);
 
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC2, false, Vector2f::equals);
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC3, false, Vector3f::equals);
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC4, false, Vector4f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("equals", VectorType.VEC2, false, Vector2f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("equals", VectorType.VEC3, false, Vector3f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("equals", VectorType.VEC4, false, Vector4f::equals);
 
 			IrisFunctions.<II2BFunction>addBooleanVectorizable("notEquals", (a, b) -> a != b);
 			IrisFunctions.<FF2BFunction>add("notEquals", (a, b) -> a != b);
 
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC2, true, Vector2f::equals);
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC3, true, Vector3f::equals);
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC4, true, Vector4f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("notEquals", VectorType.VEC2, true, Vector2f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("notEquals", VectorType.VEC3, true, Vector3f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("notEquals", VectorType.VEC4, true, Vector4f::equals);
 
 			IrisFunctions.<II2BFunction>add("lessThanOrEquals", (a, b) -> a <= b);
 			IrisFunctions.<FF2BFunction>add("lessThanOrEquals", (a, b) -> a <= b);
@@ -283,7 +283,7 @@ public class IrisFunctions {
 									params[0].evaluateTo(context, functionReturn);
 									float min = functionReturn.floatReturn;
 									for (int i = 1; i < params.length; i++) {
-										params[1].evaluateTo(context, functionReturn);
+										params[i].evaluateTo(context, functionReturn);
 										min = Math.min(min, functionReturn.floatReturn);
 									}
 									functionReturn.floatReturn = min;
@@ -300,7 +300,7 @@ public class IrisFunctions {
 									params[0].evaluateTo(context, functionReturn);
 									float max = functionReturn.floatReturn;
 									for (int i = 1; i < params.length; i++) {
-										params[1].evaluateTo(context, functionReturn);
+										params[i].evaluateTo(context, functionReturn);
 										max = Math.max(max, functionReturn.floatReturn);
 									}
 									functionReturn.floatReturn = max;
@@ -317,7 +317,7 @@ public class IrisFunctions {
 									params[0].evaluateTo(context, functionReturn);
 									int min = functionReturn.intReturn;
 									for (int i = 1; i < params.length; i++) {
-										params[1].evaluateTo(context, functionReturn);
+										params[i].evaluateTo(context, functionReturn);
 										min = Math.min(min, functionReturn.intReturn);
 									}
 									functionReturn.intReturn = min;
@@ -334,7 +334,7 @@ public class IrisFunctions {
 									params[0].evaluateTo(context, functionReturn);
 									int max = functionReturn.intReturn;
 									for (int i = 1; i < params.length; i++) {
-										params[1].evaluateTo(context, functionReturn);
+										params[i].evaluateTo(context, functionReturn);
 										max = Math.max(max, functionReturn.intReturn);
 									}
 									functionReturn.intReturn = max;
@@ -463,8 +463,9 @@ public class IrisFunctions {
 												params[i + 1].evaluateTo(context, functionReturn);
 												return;
 											}
-											params[finalLength].evaluateTo(context, functionReturn);
 										}
+
+										params[finalLength].evaluateTo(context, functionReturn);
 									}
 								});
 							}
@@ -1149,7 +1150,7 @@ public class IrisFunctions {
 			boolean inverted,
 			ObjectObject2BooleanFunction<T, T> function) {
 		builder.add(name, new AbstractTypedFunction(
-				type,
+				Type.Boolean,
 				new Type[]{type, type}
 		) {
 			@SuppressWarnings("unchecked")
@@ -1161,7 +1162,7 @@ public class IrisFunctions {
 				params[1].evaluateTo(context, functionReturn);
 				T b = (T) functionReturn.objectReturn;
 
-				functionReturn.objectReturn = function.apply(a, b) != inverted;
+				functionReturn.booleanReturn = function.apply(a, b) != inverted;
 			}
 		});
 	}

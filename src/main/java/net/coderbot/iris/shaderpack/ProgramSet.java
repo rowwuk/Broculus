@@ -15,6 +15,8 @@ import net.coderbot.iris.shaderpack.loading.ProgramId;
 public class ProgramSet implements ProgramSetInterface {
 	private final PackDirectives packDirectives;
 
+	private final ComputeSource[] setup;
+
 	private final ProgramSource shadow;
 	private final ComputeSource[] shadowCompute;
 
@@ -62,6 +64,8 @@ public class ProgramSet implements ProgramSetInterface {
 					  ShaderProperties shaderProperties, ShaderPack pack) {
 		this.packDirectives = new PackDirectives(PackRenderTargetDirectives.BASELINE_SUPPORTED_RENDER_TARGETS, shaderProperties);
 		this.pack = pack;
+
+		this.setup = readComputeArray(directory, sourceProvider, "setup");
 
 		// Note: Ensure that blending is properly overridden during the shadow pass. By default, blending is disabled
 		//       in the shadow pass. Shader packs expect this for colored shadows from stained glass and nether portals
@@ -216,6 +220,7 @@ public class ProgramSet implements ProgramSetInterface {
 			computes.addAll(Arrays.asList(computeSources));
 		}
 
+		Collections.addAll(computes, setup);
 		Collections.addAll(computes, finalCompute);
 		Collections.addAll(computes, shadowCompute);
 
@@ -395,6 +400,10 @@ public class ProgramSet implements ProgramSetInterface {
 
 	public Optional<ProgramSource> getCompositeFinal() {
 		return compositeFinal.requireValid();
+	}
+
+	public ComputeSource[] getSetup() {
+		return setup;
 	}
 
 	public ComputeSource[] getShadowCompute() {
