@@ -40,8 +40,11 @@ public class GlImage extends GlResource {
 	}
 
 	protected void setup(int texture, int width, int height, int depth) {
-		IrisRenderSystem.texParameteri(texture, target.getGlType(), GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR);
-		IrisRenderSystem.texParameteri(texture, target.getGlType(), GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR);
+		// Integer textures can't be filtered. With GL_LINEAR they are incomplete, and sampling them gives undefined results.
+		int filter = internalTextureFormat.getPixelFormat().isInteger() ? GL11C.GL_NEAREST : GL11C.GL_LINEAR;
+
+		IrisRenderSystem.texParameteri(texture, target.getGlType(), GL11C.GL_TEXTURE_MIN_FILTER, filter);
+		IrisRenderSystem.texParameteri(texture, target.getGlType(), GL11C.GL_TEXTURE_MAG_FILTER, filter);
 		IrisRenderSystem.texParameteri(texture, target.getGlType(), GL11C.GL_TEXTURE_WRAP_S, GL13C.GL_CLAMP_TO_EDGE);
 
 		if (height > 0) {

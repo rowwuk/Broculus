@@ -124,14 +124,14 @@ public final class MatrixUniforms {
 
 		PreviousJoml(Supplier<net.coderbot.iris.vendored.joml.Matrix4f> parent) {
 			this.parent = parent;
-			this.previous = new net.coderbot.iris.vendored.joml.Matrix4f();
+			this.previous = null;
 		}
 
 		@Override
 		public net.coderbot.iris.vendored.joml.Matrix4f get() {
 			// PERF: Don't copy + allocate these matrices every time?
 			net.coderbot.iris.vendored.joml.Matrix4f copy = new net.coderbot.iris.vendored.joml.Matrix4f(parent.get());
-			net.coderbot.iris.vendored.joml.Matrix4f previous = new net.coderbot.iris.vendored.joml.Matrix4f(this.previous);
+			net.coderbot.iris.vendored.joml.Matrix4f previous = this.previous == null ? copy : this.previous;
 
 			this.previous = copy;
 
@@ -145,14 +145,16 @@ public final class MatrixUniforms {
 
 		Previous(Supplier<Matrix4f> parent) {
 			this.parent = parent;
-			this.previous = new Matrix4f();
+			this.previous = null;
 		}
 
 		@Override
 		public Matrix4f get() {
 			// PERF: Don't copy + allocate these matrices every time?
 			Matrix4f copy = parent.get().copy();
-			Matrix4f previous = this.previous.copy();
+			// There is no previous frame yet the first time. Note that Mojang's new Matrix4f() isn't an identity matrix but
+			// all zeros, which makes shader packs that reproject into the previous frame divide by zero.
+			Matrix4f previous = this.previous == null ? copy : this.previous;
 
 			this.previous = copy;
 

@@ -31,8 +31,8 @@ import net.minecraft.server.packs.resources.ResourceProvider;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBTextureSwizzle;
 import org.lwjgl.opengl.GL30C;
-import repack.joml.Matrix3f;
-import repack.joml.Matrix4f;
+import net.coderbot.iris.vendored.joml.Matrix3f;
+import net.coderbot.iris.vendored.joml.Matrix4f;
 
 import java.io.IOException;
 import java.util.List;
