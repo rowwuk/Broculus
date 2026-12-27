@@ -1,5 +1,6 @@
 package net.coderbot.iris.compat.dh;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiFogDrawMode;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiRenderPass;
@@ -32,6 +33,7 @@ import net.coderbot.iris.shadows.ShadowRenderingState;
 import net.coderbot.iris.uniforms.CapturedRenderingState;
 import net.coderbot.iris.vendored.joml.Matrix4f;
 import net.coderbot.iris.vendored.joml.Matrix4fc;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL43C;
 import org.lwjgl.opengl.GL46C;
 
@@ -55,7 +57,13 @@ public class LodRendererEvents {
 				public void afterDistantHorizonsInit(DhApiEventParam<Void> event) {
 					Iris.logger.info("DH Ready, binding Iris event handlers...");
 
-					Iris.loadShaderpack();
+					if (RenderSystem.isOnRenderThread()) {
+						Iris.loadShaderpack();
+					} else {
+						// DH can finish initialising on a mod loading worker thread. Loading a shader pack queries OpenGL, which
+						// throws there and would leave shaders disabled.
+						Minecraft.getInstance().execute(Iris::loadShaderpack);
+					}
 
 					setupSetDeferredBeforeRenderingEvent();
 					setupReconnectDepthTextureEvent();
