@@ -10,6 +10,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 
 import net.coderbot.iris.JomlConversions;
 import net.coderbot.iris.compat.dh.DHCompatBridge;
+import net.coderbot.iris.gl.blending.AlphaTestStorage;
 import net.coderbot.iris.gl.state.StateUpdateNotifiers;
 import net.coderbot.iris.gl.uniform.DynamicUniformHolder;
 import net.coderbot.iris.gl.uniform.UniformHolder;
@@ -100,6 +101,8 @@ public final class CommonUniforms {
 				return ZERO_VECTOR_4i;
 			}
 		}, StateUpdateNotifiers.blendFuncNotifier);
+
+		uniforms.uniform1f("alphaTestRef", AlphaTestStorage::getReference, StateUpdateNotifiers.alphaTestNotifier);
 
 		uniforms.uniform1i("renderStage", () -> GbufferPrograms.getCurrentPhase().ordinal(), StateUpdateNotifiers.phaseChangeNotifier);
 

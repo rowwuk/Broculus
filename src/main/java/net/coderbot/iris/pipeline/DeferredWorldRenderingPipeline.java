@@ -713,11 +713,21 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		ProgramBuilder builder = ProgramBuilder.begin(source.getName(), vertex, geometry, fragment,
 			IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS);
 
-		return createPassInner(builder, source.getParent().getPack().getIdMap(), source.getDirectives(), source.getParent().getPackDirectives(), availability, shadow, id);
+		return createPassInner(builder, source.getParent().getPack().getIdMap(), source.getDirectives(), source.getParent().getPackDirectives(), availability, shadow, id,
+			handlesAlphaTest(source.getFragmentSource().get()));
+	}
+
+	/**
+	 * Whether a fragment shader does the alpha test itself, using alphaTestRef, instead of relying on the fixed-function
+	 * alpha test. Shaders that write to gl_FragData / gl_FragColor still get the fixed-function test, as newer versions do.
+	 */
+	private static boolean handlesAlphaTest(String fragment) {
+		return fragment.contains("alphaTestRef") && !fragment.contains("gl_FragData") && !fragment.contains("gl_FragColor");
 	}
 
 	private Pass createPassInner(ProgramBuilder builder, IdMap map, ProgramDirectives programDirectives,
-								 PackDirectives packDirectives, InputAvailability availability, boolean shadow, ProgramId id) {
+								 PackDirectives packDirectives, InputAvailability availability, boolean shadow, ProgramId id,
+								 boolean handlesAlphaTest) {
 
 		CommonUniforms.addCommonUniforms(builder, map, packDirectives, updateNotifier);
 		this.customUniforms.assignTo(builder);
@@ -785,7 +795,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		builder.bindAttributeLocation(13, "at_tangent");
 		builder.bindAttributeLocation(14, "at_midBlock");
 
-		AlphaTestOverride alphaTestOverride = programDirectives.getAlphaTestOverride().orElse(null);
+		AlphaTestOverride alphaTestOverride = programDirectives.getAlphaTestOverride()
+			.orElse(handlesAlphaTest ? AlphaTestOverride.HANDLED_BY_SHADER : null);
 
 		List<BufferBlendOverride> bufferOverrides = new ArrayList<>();
 
@@ -873,17 +884,18 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				RenderSystem.viewport(0, 0, main.width, main.height);
 			}
 
-			if (program != null && !sodiumTerrainRendering) {
-				program.use();
-				// Only valid while our own program is bound. Sodium terrain programs get their own upload.
-				customUniforms.push(this);
-			}
-
+			// This needs to come first, because it affects the value of alphaTestRef.
 			if (alphaTestOverride != null) {
 				alphaTestOverride.apply();
 			} else {
 				// Previous program on the stack might have applied an override
 				AlphaTestOverride.restore();
+			}
+
+			if (program != null && !sodiumTerrainRendering) {
+				program.use();
+				// Only valid while our own program is bound. Sodium terrain programs get their own upload.
+				customUniforms.push(this);
 			}
 
 			if (blendModeOverride != null) {
