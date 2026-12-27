@@ -37,6 +37,7 @@ Do not report issues to Oculus or Iris teams, this mod is not affiliated with th
 - [Asek3](https://github.com/Asek3) for [Oculus](https://github.com/Asek3/Oculus)
 - [Iris Team](https://github.com/IrisShaders) ([coderbot](https://github.com/coderbot16), [IMS](https://github.com/IMS212), [Justsnoopy30](https://github.com/Justsnoopy30)) for [Iris](https://github.com/IrisShaders/Iris)
 - [qc58](https://github.com/fangyu-mc) for 1.16.5 branch base
+- [muimidev](https://github.com/muimidev) for Photon and Nether rendering fixes
 - [Noto Emoji](https://github.com/googlefonts/noto-emoji) for broccoli emoji
 
 ## License
