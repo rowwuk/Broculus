@@ -14,7 +14,8 @@ public class FloatUniform extends Uniform {
 	FloatUniform(int location, FloatSupplier value, ValueUpdateNotifier notifier) {
 		super(location, notifier);
 
-		this.cachedValue = 0;
+		// Not equal to anything, so that the first value is always uploaded. The shader can declare another default than 0.
+		this.cachedValue = Float.NaN;
 		this.value = value;
 	}
 

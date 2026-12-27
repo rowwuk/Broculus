@@ -34,4 +34,9 @@ public class MixinGlStateManager_AlphaTestOverride {
 			ci.cancel();
 		}
 	}
+
+	@Inject(method = {"_disableAlphaTest", "_enableAlphaTest", "_alphaFunc"}, at = @At("RETURN"))
+	private static void iris$onAlphaTestChanged(CallbackInfo ci) {
+		AlphaTestStorage.onStateChanged();
+	}
 }

@@ -13,6 +13,7 @@ import com.seibel.distanthorizons.api.interfaces.override.rendering.IDhApiShader
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
 import com.seibel.distanthorizons.api.objects.math.DhApiVec3f;
 import net.coderbot.iris.gl.IrisRenderSystem;
+import net.coderbot.iris.gl.blending.AlphaTestOverride;
 import net.coderbot.iris.gl.blending.BlendMode;
 import net.coderbot.iris.gl.blending.BlendModeOverride;
 import net.coderbot.iris.gl.blending.BufferBlendOverride;
@@ -96,6 +97,7 @@ public final class IrisLodRenderProgram implements IDhApiShaderProgram {
 		ProgramSamplers.clearActiveSamplers();
 		GlStateManager._glUseProgram(0);
 		BlendModeOverride.restore();
+		AlphaTestOverride.restore();
 	}
 
 	@Override
@@ -257,6 +259,9 @@ public final class IrisLodRenderProgram implements IDhApiShaderProgram {
 
 		private void bind() {
 			GlStateManager._glUseProgram(this.id);
+
+			// LODs don't have cutout textures, and the first output can hold packed data instead of a color.
+			AlphaTestOverride.OFF.apply();
 
 			if (DHCompat.isTransparentPass()) {
 				(this.blend != null ? this.blend : DEFAULT_TRANSLUCENT_BLEND).apply();
