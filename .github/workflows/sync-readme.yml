@@ -1,0 +1,34 @@
+name: Sync README to other branches
+
+on:
+  push:
+    branches:
+      - '1.19.2'
+    paths:
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Copy README.md to target branches
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          for branch in 1.16.5 1.18.2; do
+            git checkout -B "$branch" "origin/$branch"
+            git checkout origin/1.19.2 -- README.md
+            if ! git diff --cached --quiet; then
+              git commit -m "Sync README.md from 1.19.2"
+              git push origin "$branch"
+            fi
+          done
